@@ -35,8 +35,9 @@ export async function serveFeed(t, body) {
 }
 
 // `llm` overrides the llm config block, `packages` pre-existing applications/*.md,
-// `claude` replaces the fake CLI below, `playwright` the fake browser module.
-export function setupProject(t, feedUrl, { llm = {}, packages, claude, files = {}, playwright } = {}) {
+// `claude` replaces the fake CLI below, `playwright` the fake browser module,
+// `pmset` the Mac's power state (lib/wake.mjs).
+export function setupProject(t, feedUrl, { llm = {}, packages, claude, files = {}, playwright, pmset } = {}) {
   return makeProject(t, {
     ...(playwright ? { playwright } : {}),
     scripts: ["jobs.mjs", "dashboard.mjs"],
@@ -57,7 +58,7 @@ export function setupProject(t, feedUrl, { llm = {}, packages, claude, files = {
     // untrusted board text.
     // Each call sleeps 0.6 s and logs start/end (ms) so the test can prove the
     // two gate-passers were scored concurrently, not one after the other.
-    bins: { claude: claude || `#!/bin/sh
+    bins: { ...(pmset ? { pmset } : {}), claude: claude || `#!/bin/sh
 LOG="$(dirname "$0")/../claude.log"; now() { node -e 'process.stdout.write(String(Date.now()))'; }
 echo "start=$(now)" >> "$LOG"; sleep 0.6
 PROMPT="$(cat)"   # the prompt arrives on stdin, never in argv (ps-visible; 128 KB argv cap on Linux)

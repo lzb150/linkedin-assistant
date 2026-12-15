@@ -74,6 +74,7 @@ test("llmJSON passes model and prompt to the CLI", async () => {
     "-p", "--model", "haiku",
     "--setting-sources", "project",   // no ~/.claude: global CLAUDE.md, hooks, plugins stay out of the screener
     "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+    "--no-session-persistence",   // no transcript (resume included) left in ~/.claude/projects per call
     "--disallowedTools", BLOCKLIST,
   ]);
 });
