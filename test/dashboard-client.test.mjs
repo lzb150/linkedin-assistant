@@ -207,6 +207,39 @@ test("reconnect: a network failure mid-push keeps the unpushed dirty urls and th
   assert.equal(server[A].status, "viewed", "first patch did land");
 });
 
+// The fallback used to be the whole local mirror even when the server's store
+// had been read: the page showed the older statuses and cached them again.
+test("reconnect: a network failure mid-push shows the server's store with the unpushed edits over it", async (t) => {
+  const { port } = await startStateServer(t);
+  const A = "https://example.com/jobs/a/", B = "https://example.com/jobs/b/", C = "https://example.com/jobs/c/", D = "https://example.com/jobs/d/";
+  const post = (url, patch) => fetch(`http://127.0.0.1:${port}/state`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, patch }) });
+  // Closed and noted on the server while this tab was offline.
+  await post(B, { status: "closed" });
+  await post(C, { status: "closed" });
+  const store = new Map([
+    ["jobStatus", JSON.stringify({ _meta: { lastVisit: "2026-09-10T00:00:00.000Z" }, [A]: { status: "viewed" }, [B]: { note: "keep me" }, [C]: { status: "viewed" }, [D]: { note: "typed at unload" } })],
+    ["jobStatusDirty", JSON.stringify([A, B])],
+    ["jobStatusDirtyFields", JSON.stringify({ [A]: ["status"], [B]: ["note"] })],
+    ["jobNoteOutbox", JSON.stringify({ [D]: "typed at unload" })],
+  ]);
+  let posts = 0;
+  const flaky = (p, o) => (o?.method === "POST" && ++posts === 2 ? Promise.reject(new TypeError("network down")) : fetch(`http://127.0.0.1:${port}${p}`, o));
+  const c = await bootClient({ fetch: flaky, store });
+  assert.equal(c.run("online"), false);
+  for (const [where, s] of [["page", JSON.parse(c.run("JSON.stringify(state)"))], ["mirror", JSON.parse(store.get("jobStatus"))]]) {
+    assert.equal(s[A].status, "viewed", `${where}: the pushed edit`);
+    assert.equal(s[C].status, "closed", `${where}: the server's newer status, not the cached one`);
+    assert.deepEqual([s[B].status, s[B].note], ["closed", "keep me"], `${where}: the unpushed note over the server's status`);
+    assert.equal(s[D].note, "typed at unload", `${where}: a note still in the outbox`);
+    assert.equal(s._meta.lastVisit, "2026-09-10T00:00:00.000Z", `${where}: the offline visit`);
+  }
+  assert.deepEqual(JSON.parse(store.get("jobStatusDirty")), [B]);
+  // The next load pushes what was left, from the mirror.
+  await bootClient({ fetch: (p, o) => fetch(`http://127.0.0.1:${port}${p}`, o), store });
+  const server = await fetch(`http://127.0.0.1:${port}/state`).then((r) => r.json());
+  assert.deepEqual([server[B].status, server[B].note, server[D].note], ["closed", "keep me", "typed at unload"]);
+});
+
 // Regression (#52): flash() used the .offline class, so a flash badge in the
 // header made markOffline()'s idempotence guard skip the real offline badge.
 test("flash then markOffline still shows the offline badge", async () => {

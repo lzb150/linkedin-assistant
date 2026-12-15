@@ -3,6 +3,7 @@
 // Helpers and the fake `claude` live in test/helpers/jobs-pipeline.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { waitFor } from "./helpers/e2e.mjs";
 import { rss, serveFeed, setupProject, runJobs, mdFiles, claudeCalls, ACME, BETA, GAMMA } from "./helpers/jobs-pipeline.mjs";
 
@@ -49,6 +50,25 @@ test("jobs.mjs: llm.maxPerRun defers the weaker match to the next run (not writt
   await runJobs(p);
   assert.equal(claudeCalls(p), 2);
   assert.equal(mdFiles(p).length, 2);
+});
+
+test("jobs.mjs: in a DarkWake on battery no LLM call starts; the matches wait, unmarked, for a run that finds the Mac awake", async (t) => {
+  // The Mac slept again under the call and the timer killed it at the next
+  // wake: 90 timeouts in a month of hourly runs, and the second one per match
+  // wrote a keyword-only package. Awake once the project has an `awake` file.
+  const pmset = `#!/bin/sh
+GFX=""; [ -f "$(dirname "$0")/../awake" ] && GFX="Graphics "
+case "$2" in systemstate) echo "Current System Capabilities are: CPU \${GFX}Network Disk" ;; batt) echo "Now drawing from 'Battery Power'" ;; esac
+`;
+  const p = setupProject(t, await serveFeed(t, () => rss([ACME, BETA])), { pmset });
+  const out = await runJobs(p);
+  assert.equal((out.match(/· deferred \[\d+\] dou: .* — the Mac is in a DarkWake on battery, next run/g) || []).length, 2);
+  assert.equal(claudeCalls(p), 0, "no call is started under a Mac about to sleep");
+  assert.equal(mdFiles(p).length, 0, "no keyword-only package");
+  assert.deepEqual(Object.keys(p.json("jobs-seen.json")), [], "neither seen nor marked llm-retry: a deferral is not a failed verdict");
+  writeFileSync(p.path("awake"), "");
+  assert.match(await runJobs(p), /wrote 2 application package/);
+  assert.equal(claudeCalls(p), 2);
 });
 
 test("jobs.mjs: with the LLM off every keyword match is written keyword-only and announced as a match, no CLI call", async (t) => {

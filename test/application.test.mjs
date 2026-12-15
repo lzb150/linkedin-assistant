@@ -122,6 +122,14 @@ test("appendAltLink appends to an existing alt_links line", () => {
   } finally { cleanup(); }
 });
 
+test("appendAltLink fills an empty alt_links line without swallowing the line after it", () => {
+  const { file, cleanup } = tmpPackage(FM.replace("company: Acme", "alt_links:\nurl:\ncompany: Acme"));
+  try {
+    assert.equal(appendAltLink(file, "linkedin", "https://li/1"), true);
+    assert.equal(readFileSync(file, "utf8"), FM.replace("company: Acme", "alt_links: linkedin|https://li/1\nurl:\ncompany: Acme"));
+  } finally { cleanup(); }
+});
+
 test("appendAltLink is idempotent for an already-recorded url", () => {
   const { file, cleanup } = tmpPackage(FM.replace("\n---\n", "\nalt_links: linkedin|https://li/1\n---\n"));
   try {
