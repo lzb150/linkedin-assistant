@@ -14,12 +14,13 @@ import { execFileSync } from "node:child_process";
 
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { keywordGate, titleExcluder, seenEither, freshRepost, marker, firstTime, stampKeys } from "./lib/keyword-gate.mjs";
+import { keywordGate, titleExcluder, freshRepost, marker, firstTime, stampKeys } from "./lib/keyword-gate.mjs";
 import { profileError } from "./lib/relevance.mjs";
 import { appendAltLink } from "./lib/application.mjs";
 import { appendRunStat } from "./lib/run-stats.mjs";
 import { dedupeJobs, identityKey, canonicalKey, linkKey } from "./lib/dedup.mjs";
 import { readPackages } from "./lib/packages.mjs";
+import { parseAltLinks } from "./lib/frontmatter.mjs";
 import { makeLocationFilter, excludeList } from "./lib/filters.mjs";
 import { readJobsConfig, normalizeJobsConfig } from "./lib/jobs-config.mjs";
 import { SOURCE_REGISTRY } from "./lib/sources/registry.mjs";
@@ -119,7 +120,7 @@ const llmOn = Boolean(LLM.enabled) && RESUME_TXT.length > 0;
 if (LLM.enabled && !RESUME_TXT) log("llm: enabled in config but resume.txt is missing — LLM re-scoring off this run");
 
 const notify = (msg, opts) =>
-  banner("Job assistant", clip(msg, 240) || "Jobs ready", opts);
+  banner("Job assistant", clip(msg, 240), opts);
 
 // jobs-seen.json stores identity keys (normalize(company)+title) with a
 // last-seen timestamp (90-day TTL), so a vacancy is "seen" regardless of
@@ -166,11 +167,18 @@ const excludedByTitle = titleExcluder(excludeList(config.excludeTitle));
 // Built before gathering: knownJob below asks it about reposts.
 const packageIndex = new Map();
 const packageLinks = new Map();
-// One package into packageIndex under its canonical key; `extra` marks an archived one.
-function indexPackage(fm, extra = {}) {
-  const key = canonicalKey({ company: fm.company, title: fm.title, url: fm.url });
+// Packages whose vacancy the board reported inactive (closed-check.mjs): a
+// same-board re-listing of one of these under a new url is a repost, judged
+// afresh (lib/keyword-gate.mjs findRepost). An unreadable store just means no
+// reposts this run — the dashboard and closed-check own that file's errors.
+let state = {};
+try { state = readStore(join(__dir, "job-state.json")); }
+catch (e) { log(`  · job-state.json unreadable (${e.message}) — no repost detection this run`); }
+// One package into packageIndex under its canonical key; `flags`: closed, archived.
+function indexPackage(fm, flags) {
+  const key = canonicalKey(fm);
   if (!packageIndex.has(key)) packageIndex.set(key, []);
-  packageIndex.get(key).push({ file: fm.file, source: fm.source || "", url: fm.url || "", generated: fm.generated || "", reposts: Number(fm.reposts) || 0, ...extra });
+  packageIndex.get(key).push({ file: fm.file, source: fm.source || "", url: fm.url || "", generated: fm.generated || "", reposts: Number(fm.reposts) || 0, ...flags });
 }
 for (const fm of readPackages(APPS, { warn: (f, e) => log(`  · unreadable package skipped: ${f} (${e?.message})`) })) {
   // "—" is the blank-company placeholder; canonicalKey scopes those by url,
@@ -183,27 +191,15 @@ for (const fm of readPackages(APPS, { warn: (f, e) => log(`  · unreadable packa
   // A list per key: two same-source reqs can share one, and keeping only the
   // last one read lost the other's url — the same-url guard below then missed it.
   if (!fm.title) continue;
-  indexPackage(fm);
+  indexPackage(fm, { closed: state[fm.url]?.status === "closed" });
   // By link too: a channel's repost of this vacancy carries a title of its own.
-  // And by the other boards' links it already lists ("source|url, source|url",
-  // split as the dashboard's altRow does): a repost of one of those under its
-  // own title was judged, and packaged, a second time.
-  const altUrls = String(fm.alt_links || "").split(/,\s*(?=[a-z]+\|)/).map((pair) => pair.slice(pair.indexOf("|") + 1).trim());
-  for (const url of [fm.url, ...altUrls]) {
+  // And by the other boards' links it already lists: a repost of one of those
+  // under its own title was judged, and packaged, a second time.
+  for (const url of [fm.url, ...parseAltLinks(fm.alt_links).map((alt) => alt.url)]) {
     const link = linkKey(url);
     if (link && !packageLinks.has(link)) packageLinks.set(link, fm.file);
   }
 }
-// Packages whose vacancy the board reported inactive (closed-check.mjs): a
-// same-board re-listing of one of these under a new url is a repost, judged
-// afresh (lib/keyword-gate.mjs findRepost). An unreadable store just means no
-// reposts this run — the dashboard and closed-check own that file's errors.
-const closedFiles = new Set();
-try {
-  const state = readStore(join(__dir, "job-state.json"));
-  const closedUrls = new Set(Object.entries(state).filter(([, e]) => e?.status === "closed").map(([u]) => u));
-  for (const list of packageIndex.values()) for (const p of list) if (closedUrls.has(p.url)) closedFiles.add(p.file);
-} catch (e) { log(`  · job-state.json unreadable (${e.message}) — no repost detection this run`); }
 // Closed packages closed-check has archived (14 days after the closure) still
 // count as closed priors: their state entry is gone and no other reader here
 // looks in archive/, so a vacancy re-listed after that was buried as "seen" for as long
@@ -212,21 +208,22 @@ try {
 // vacancy "packaged" or a dup of a file that is no longer in applications/.
 for (const fm of readPackages(join(APPS, "archive"), { warn: (f, e) => log(`  · unreadable archived package skipped: ${f} (${e?.message})`) })) {
   if (!fm.closed || !fm.title) continue;
-  indexPackage(fm, { archived: true });
-  closedFiles.add(fm.file);
+  indexPackage(fm, { closed: true, archived: true });
 }
 
-// Known before it is opened: already in the seen store (either key spelling) or
-// excluded by title. LinkedIn skips the click + 1.8 s and Djinni the detail-page
-// fetch for such jobs (most of every run); the scoring loop still re-stamps
-// the seen entry because the job is returned from its list fields. A repost of
-// a closed package is not known: it needs its description read again — once,
-// until its `repost:<link>` stamp, like the gate. A job the location filter
-// below will drop is known too: its location comes from the listing, and it
-// is never stamped seen, so Djinni and Telegram fetched ~22 such pages an hour.
+// Known before it is opened: already in the seen store or excluded by title.
+// LinkedIn skips the click + 1.8 s and Djinni the detail-page fetch for such
+// jobs (most of every run); the scoring loop still re-stamps the seen entry
+// because the job is returned from its list fields. A repost of a closed
+// package is not known: it needs its description read again — once, until its
+// `repost:<link>` stamp, like the gate — unless its title is excluded: the
+// gate turns that repost down on the title, so the page is not opened. A job
+// the location filter below will drop is known too: its location comes from
+// the listing, and it is never stamped seen, so Djinni and Telegram fetched
+// ~22 such pages an hour.
 const keepsLocation = makeLocationFilter(config.excludeLocation, CANDIDATE_COUNTRY, { countryOnly: COUNTRY_ONLY });
 const droppedForLocation = (job) => !keepsLocation(job);
-const knownJob = (job) => droppedForLocation(job) || ((seenEither(seen, identityKey(job)) || Boolean(excludedByTitle(job.title))) && !freshRepost(job, { seen, packageIndex, closedFiles }));
+const knownJob = (job) => droppedForLocation(job) || Boolean(excludedByTitle(job.title)) || (seen.has(identityKey(job)) && !freshRepost(job, { seen, packageIndex }));
 
 // 1–2) Browserless sources: DOU (RSS, always on), Djinni (public jobs board),
 // Himalayas (public JSON API, remote jobs open to candidateCountry), Telegram
@@ -366,15 +363,11 @@ log(`Total jobs gathered: ${jobs.length}`);
 
 // Drop vacancies physically located abroad — applies to every source (DOU
 // marks them "за кордоном", Djinni "Тільки офіс · Польща", etc).
-{
-  const before = jobs.length;
-  const keptLoc = jobs.filter(keepsLocation);
-  if (keptLoc.length < before) {
-    const kept = new Set(keptLoc);
-    log(`Location filter: dropped ${before - keptLoc.length} foreign-location job(s)`);
-    for (const j of jobs) if (!kept.has(j)) log(`  · location [${j.location}] ${j.source}: ${j.title}`);
-  }
-  jobs = keptLoc;
+const droppedJobs = jobs.filter(droppedForLocation);
+if (droppedJobs.length) {
+  log(`Location filter: dropped ${droppedJobs.length} foreign-location job(s)`);
+  for (const j of droppedJobs) log(`  · location [${j.location}] ${j.source}: ${j.title}`);
+  jobs = jobs.filter(keepsLocation);
 }
 
 // Collapse the same vacancy arriving from multiple sources into one record
@@ -433,7 +426,7 @@ function carryCopy(from, into) {
 }
 for (const job of jobs) {
   const g = keywordGate(job, {
-    seen, packageIndex, packageLinks, closedFiles, excludedByTitle,
+    seen, packageIndex, packageLinks, excludedByTitle,
     minScore: SOURCE_MIN_SCORE[job.source] ?? MIN_SCORE,
     requireRole: config.requireRole,
   });
@@ -508,8 +501,8 @@ if (llmFailed > 2) {
   const fate = [llmDeferred && `${llmDeferred} deferred to the next run`, llmFallback && `${llmFallback} keyword-only`].filter(Boolean).join(", ");
   alerts.push(`⚠️ LLM failed ${llmFailed}× — ${fate}`);
 }
-// launchd must see a failed run as failed (the convention djinni-check.mjs:144
-// already follows). "Failed" is only "every source we tried threw" — a quiet
+// launchd must see a failed run as failed (as in check.mjs and
+// djinni-check.mjs). "Failed" is only "every source we tried threw" — a quiet
 // run that gathered nothing because there was nothing new stays 0. A board
 // left to the hourly run was read minutes ago, so it counts as one that
 // worked: without it LinkedIn failing alone failed the whole full run (exit 1,

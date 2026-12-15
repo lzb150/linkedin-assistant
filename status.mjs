@@ -55,11 +55,10 @@ function agentLine(name, [pid, exit] = []) {
 }
 
 // ✗ by the watchdog's own rule (old by the clock AND out-run by other jobs, so
-// a sleeping Mac is not a dead job), without its once-a-day silence.
+// a sleeping Mac is not a dead job).
 function runs() {
   const state = normalizeHeartbeat(readJson(join(dir, "last-success.json"), {}));
-  const quiet = { ...state, jobs: Object.fromEntries(Object.entries(state.jobs).map(([n, j]) => [n, { at: j.at, tick: j.tick }])) };
-  const stale = new Set(staleJobs(quiet, { now: new Date(now) }).map((s) => s.job));
+  const stale = new Set(staleJobs(state, { now: new Date(now) }).map((s) => s.job));
   const names = Object.keys(state.jobs).sort();
   if (!names.length) return line("·", "no job has finished yet");
   for (const n of names) line(stale.has(n) ? "✗" : "✓", `${n.padEnd(22)} ${ago(state.jobs[n].at)}${stale.has(n) ? " — stopped finishing; is its launchd agent loaded?" : ""}`);

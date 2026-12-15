@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keywordGate, titleExcluder, legacyIdOf, findRepost, stampKeys, firstTime, marker } from "../lib/keyword-gate.mjs";
+import { keywordGate, titleExcluder, findRepost, stampKeys, firstTime, marker } from "../lib/keyword-gate.mjs";
 import { identityKey, canonicalKey } from "../lib/dedup.mjs";
 
 const LONG = "x".repeat(400);
@@ -13,16 +13,6 @@ const ctx = (over = {}) => ({
   requireRole: true,
   score: () => ({ score: 20, matchedRole: "sdet" }),
   ...over,
-});
-
-test("keywordGate: a job stamped under the pre-2026-08-28 key spelling counts as seen", () => {
-  const j = job({ title: "C++ SDET" });
-  const legacy = legacyIdOf(identityKey(j));
-  assert.notEqual(legacy, identityKey(j), "the fixture must actually differ in the two spellings");
-  const g = keywordGate(j, ctx({ seen: new Set([legacy]) }));
-  assert.equal(g.kind, "seen");
-  assert.equal(g.id, identityKey(j), "re-stamped under the current spelling");
-  assert.ok(!g.considered);
 });
 
 test("keywordGate: a per-source minScore override changes the verdict", () => {
@@ -103,30 +93,30 @@ test("keywordGate: a folded copy's key finds a package from another board, judge
 });
 
 test("keywordGate: a same-board re-listing of a CLOSED package under a new url is a repost, judged past the seen store once", () => {
-  const prior = { file: "old.md", source: "dou", url: "https://jobs.dou.ua/1/", generated: "2026-10-01T00:00:00Z", reposts: 1 };
+  const prior = { file: "old.md", source: "dou", url: "https://jobs.dou.ua/1/", generated: "2026-10-01T00:00:00Z", reposts: 1, closed: true };
   const j = job({ url: "https://jobs.dou.ua/9/" });
   const packageIndex = new Map([[canonicalKey(j), [prior]]]);
+  const openIndex = new Map([[canonicalKey(j), [{ ...prior, closed: false }]]]);
   const seen = new Set([identityKey(j)]);   // the title was seen with the old listing
-  const closed = ctx({ packageIndex, seen, closedFiles: new Set(["old.md"]) });
+  const closed = ctx({ packageIndex, seen });
   const g = keywordGate(j, closed);
   assert.equal(g.kind, "match");
   assert.deepEqual(g.repost, { file: "old.md", url: "https://jobs.dou.ua/1/", reposts: 2 }, "counts on from the prior package");
   // Not closed: the old rules — a seen identity stays seen.
-  assert.equal(keywordGate(j, ctx({ packageIndex, seen })).kind, "seen");
-  assert.equal(keywordGate(j, ctx({ packageIndex, seen, closedFiles: new Set(["other.md"]) })).kind, "seen");
+  assert.equal(keywordGate(j, ctx({ packageIndex: openIndex, seen })).kind, "seen");
   // The very same url is the package itself, closed or not; another board is a dup
   // (a fresh seen store: the seen check still comes first for anything but a repost).
-  const fresh = ctx({ packageIndex, closedFiles: new Set(["old.md"]) });
+  const fresh = ctx({ packageIndex });
   assert.equal(keywordGate(job({ url: prior.url }), fresh).kind, "packaged");
   assert.equal(keywordGate(job({ source: "djinni", url: "https://djinni.co/jobs/5-x/" }), fresh).kind, "dup");
   // Once jobs.mjs stamps the new url, the repost is not re-judged every run.
   seen.add("repost:jobs.dou.ua/9");
   assert.equal(keywordGate(j, closed).kind, "seen");
   // excluded/low carry the repost too, so the stamp lands with the outcome.
-  const low = keywordGate(job({ url: "https://jobs.dou.ua/10/" }), ctx({ packageIndex, closedFiles: new Set(["old.md"]), minScore: 99 }));
+  const low = keywordGate(job({ url: "https://jobs.dou.ua/10/" }), ctx({ packageIndex, minScore: 99 }));
   assert.equal(low.kind, "low");
   assert.equal(low.repost.reposts, 2);
-  assert.equal(findRepost(j, { packageIndex, closedFiles: new Set() }), null);
+  assert.equal(findRepost(j, { packageIndex: openIndex }), null);
 });
 
 test("keywordGate: a score exactly at minScore matches, and a 300-char description is not a retry", () => {
@@ -139,19 +129,18 @@ test("keywordGate: a score exactly at minScore matches, and a 300-char descripti
 
 test("findRepost: a closed prior with no reposts count makes this the first repost", () => {
   const j = job({ url: "https://jobs.dou.ua/9/" });
-  const prior = { file: "a.md", source: "dou", url: "https://jobs.dou.ua/1/", generated: "2026-09-01T00:00:00Z" };
+  const prior = { file: "a.md", source: "dou", url: "https://jobs.dou.ua/1/", generated: "2026-09-01T00:00:00Z", closed: true };
   const packageIndex = new Map([[canonicalKey(j), [prior]]]);
-  assert.equal(findRepost(j, { packageIndex, closedFiles: new Set(["a.md"]) }).reposts, 1);
+  assert.equal(findRepost(j, { packageIndex }).reposts, 1);
 });
 
 test("findRepost: of several closed priors the newest counts on, whatever their index order", () => {
   const j = job({ url: "https://jobs.dou.ua/9/" });
-  const older = { file: "a.md", source: "dou", url: "https://jobs.dou.ua/1/", generated: "2026-09-01T00:00:00Z", reposts: 5 };
-  const newest = { file: "b.md", source: "dou", url: "https://jobs.dou.ua/2/", generated: "2026-10-01T00:00:00Z", reposts: 1 };
-  const closedFiles = new Set(["a.md", "b.md"]);
+  const older = { file: "a.md", source: "dou", url: "https://jobs.dou.ua/1/", generated: "2026-09-01T00:00:00Z", reposts: 5, closed: true };
+  const newest = { file: "b.md", source: "dou", url: "https://jobs.dou.ua/2/", generated: "2026-10-01T00:00:00Z", reposts: 1, closed: true };
   for (const priors of [[older, newest], [newest, older]]) {
     const packageIndex = new Map([[canonicalKey(j), priors]]);
-    assert.deepEqual(findRepost(j, { packageIndex, closedFiles }), { file: "b.md", url: newest.url, reposts: 2 });
+    assert.deepEqual(findRepost(j, { packageIndex }), { file: "b.md", url: newest.url, reposts: 2 });
   }
 });
 
@@ -161,17 +150,16 @@ test("findRepost: of several closed priors the newest counts on, whatever their 
 // packaged, afresh. An archived closed prior stays in the index for months.
 test("findRepost: a closed prior that already has a later open package from the same board makes no repost", () => {
   const j = job({ url: "https://jobs.dou.ua/9/" });
-  const closed = { file: "a.md", source: "dou", url: "https://jobs.dou.ua/1/", generated: "2026-09-01T00:00:00Z", archived: true };
+  const closed = { file: "a.md", source: "dou", url: "https://jobs.dou.ua/1/", generated: "2026-09-01T00:00:00Z", closed: true, archived: true };
   const open = { file: "b.md", source: "dou", url: "https://jobs.dou.ua/2/", generated: "2026-10-01T00:00:00Z", reposts: 1 };
-  const closedFiles = new Set(["a.md"]);
-  assert.equal(findRepost(j, { packageIndex: new Map([[canonicalKey(j), [closed, open]]]), closedFiles }), null);
-  const g = keywordGate(j, ctx({ seen: new Set([identityKey(j)]), packageIndex: new Map([[canonicalKey(j), [closed, open]]]), closedFiles }));
+  assert.equal(findRepost(j, { packageIndex: new Map([[canonicalKey(j), [closed, open]]]) }), null);
+  const g = keywordGate(j, ctx({ seen: new Set([identityKey(j)]), packageIndex: new Map([[canonicalKey(j), [closed, open]]]) }));
   assert.equal(g.kind, "seen", "the vacancy is known: its open package is the answer");
   // An open package OLDER than the closure, or one from another board, says nothing about the re-listing.
   const before = { ...open, generated: "2026-08-01T00:00:00Z" };
-  assert.equal(findRepost(j, { packageIndex: new Map([[canonicalKey(j), [closed, before]]]), closedFiles }).file, "a.md");
+  assert.equal(findRepost(j, { packageIndex: new Map([[canonicalKey(j), [closed, before]]]) }).file, "a.md");
   const elsewhere = { ...open, source: "djinni", url: "https://djinni.co/jobs/2/" };
-  assert.equal(findRepost(j, { packageIndex: new Map([[canonicalKey(j), [closed, elsewhere]]]), closedFiles }).file, "a.md");
+  assert.equal(findRepost(j, { packageIndex: new Map([[canonicalKey(j), [closed, elsewhere]]]) }).file, "a.md");
 });
 
 test("stampKeys: a judged repost's marker is stamped, and re-stamped on every later run while the store holds it", () => {

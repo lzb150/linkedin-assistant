@@ -18,7 +18,7 @@ import { mkdirSync, chmodSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { scoreMessage, looksLikeJobMessage } from "./lib/relevance.mjs";
-import { threadIdFrom, messageKey, threadState, threadText, threadOutcome, threadOpened, unreadVerdict, listSettled } from "./lib/inbox.mjs";
+import { threadIdIn, threadIdFrom, messageKey, threadState, threadText, threadOutcome, threadOpened, unreadVerdict, listSettled } from "./lib/inbox.mjs";
 import { clip } from "./lib/telegram.mjs";
 import { buildDraft } from "./lib/draft.mjs";
 import { updateState, linkedinBadge, keepBadgeAdding } from "./lib/notify-state.mjs";
@@ -86,7 +86,7 @@ let counted = false;
 // to one 3-state outcome (ok | busy | failed).
 const outcome = await runScan({ profile: PROFILE, app: "LinkedIn assistant", scan, finish });
 
-async function scan(page, ctx, signal) {
+async function scan(page, signal) {
   if (await openInbox(page) === LOGGED_OUT) return LOGGED_OUT;
   const { cards, verdict } = await countUnread(page, await waitForList(page));
 
@@ -197,7 +197,7 @@ async function readName(page, card, fallback = "Recruiter") {
 async function openCard(page, card) {
   let href = null;
   try { const hrefEl = await card.$("a[href*='/messaging/thread/']"); href = await hrefEl?.getAttribute("href"); } catch {}
-  const wantId = href?.match(/thread\/([^/?#]+)/)?.[1];
+  const wantId = threadIdIn(href);
   const before = page.url();
   // Already the open thread (LinkedIn auto-opened it): the url will not change.
   const wasActive = !wantId && await card.$(SEL.activeCardLink).then(Boolean).catch(() => false);

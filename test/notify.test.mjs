@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { notify } from "../lib/notify.mjs";
+import { tmpDir } from "./helpers/e2e.mjs";
 
 // Every call below stubs the Telegram copy: the real one reads this checkout's
 // telegram.json and would post to the owner's phone.
@@ -16,8 +16,8 @@ test("notify: linux uses notify-send and never throws", () => {
   notify("t", "m", { telegram: noPhone, platform: "linux", exec: () => { throw new Error("boom"); } });
 });
 
-test("notify: darwin with Jobs.app present queues a banner file and pings the daemon", () => {
-  const dir = mkdtempSync(join(tmpdir(), "banners-"));
+test("notify: darwin with Jobs.app present queues a banner file and pings the daemon", (t) => {
+  const dir = tmpDir(t, "banners-");
   let ensured = 0;
   notify("Job assistant", "3 new", {
     telegram: noPhone,

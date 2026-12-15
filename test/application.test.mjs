@@ -78,90 +78,73 @@ test("the cover note routes through skills.json's profile block", () => {
 });
 
 // --- appendAltLink (cross-run dedup) ---
-import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { appendAltLink } from "../lib/application.mjs";
+import { tmpDir } from "./helpers/e2e.mjs";
 
-function tmpPackage(content) {
-  const dir = mkdtempSync(join(tmpdir(), "app-test-"));
-  const file = join(dir, "pkg.md");
+function tmpPackage(t, content) {
+  const file = join(tmpDir(t, "app-test-"), "pkg.md");
   writeFileSync(file, content);
-  return { file, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  return file;
 }
 
 const FM = `---\nsource: dou\ntitle: Senior AQA\ncompany: Acme\n---\n\n## Body\nuntouched\n`;
 
-test("appendAltLink creates the alt_links line when absent", () => {
-  const { file, cleanup } = tmpPackage(FM);
-  try {
-    assert.equal(appendAltLink(file, "linkedin", "https://li/1"), true);
-    const md = readFileSync(file, "utf8");
-    assert.match(md, /^alt_links: linkedin\|https:\/\/li\/1$/m);
-    assert.ok(md.endsWith("## Body\nuntouched\n"), "body must stay byte-identical");
-  } finally { cleanup(); }
+test("appendAltLink creates the alt_links line when absent", (t) => {
+  const file = tmpPackage(t, FM);
+  assert.equal(appendAltLink(file, "linkedin", "https://li/1"), true);
+  const md = readFileSync(file, "utf8");
+  assert.match(md, /^alt_links: linkedin\|https:\/\/li\/1$/m);
+  assert.ok(md.endsWith("## Body\nuntouched\n"), "body must stay byte-identical");
 });
 
-test("appendAltLink writes a url holding $' / $& literally", () => {
+test("appendAltLink writes a url holding $' / $& literally", (t) => {
   // A string replacement expands those: $' pasted the package body into the frontmatter.
-  const { file, cleanup } = tmpPackage(FM);
-  try {
-    const url = "https://dj/jobs/1-a$'b$&c/";
-    assert.equal(appendAltLink(file, "djinni", url), true);
-    const md = readFileSync(file, "utf8");
-    const end = FM.indexOf("\n---");   // the closing fence
-    assert.equal(md, `${FM.slice(0, end)}\nalt_links: djinni|${url}${FM.slice(end)}`);
-  } finally { cleanup(); }
+  const file = tmpPackage(t, FM);
+  const url = "https://dj/jobs/1-a$'b$&c/";
+  assert.equal(appendAltLink(file, "djinni", url), true);
+  const md = readFileSync(file, "utf8");
+  const end = FM.indexOf("\n---");   // the closing fence
+  assert.equal(md, `${FM.slice(0, end)}\nalt_links: djinni|${url}${FM.slice(end)}`);
 });
 
-test("appendAltLink appends to an existing alt_links line", () => {
-  const { file, cleanup } = tmpPackage(FM.replace("\n---\n", "\nalt_links: djinni|https://dj/1\n---\n"));
-  try {
-    assert.equal(appendAltLink(file, "linkedin", "https://li/1"), true);
-    assert.match(readFileSync(file, "utf8"), /^alt_links: djinni\|https:\/\/dj\/1, linkedin\|https:\/\/li\/1$/m);
-  } finally { cleanup(); }
+test("appendAltLink appends to an existing alt_links line", (t) => {
+  const file = tmpPackage(t, FM.replace("\n---\n", "\nalt_links: djinni|https://dj/1\n---\n"));
+  assert.equal(appendAltLink(file, "linkedin", "https://li/1"), true);
+  assert.match(readFileSync(file, "utf8"), /^alt_links: djinni\|https:\/\/dj\/1, linkedin\|https:\/\/li\/1$/m);
 });
 
-test("appendAltLink fills an empty alt_links line without swallowing the line after it", () => {
-  const { file, cleanup } = tmpPackage(FM.replace("company: Acme", "alt_links:\nurl:\ncompany: Acme"));
-  try {
-    assert.equal(appendAltLink(file, "linkedin", "https://li/1"), true);
-    assert.equal(readFileSync(file, "utf8"), FM.replace("company: Acme", "alt_links: linkedin|https://li/1\nurl:\ncompany: Acme"));
-  } finally { cleanup(); }
+test("appendAltLink fills an empty alt_links line without swallowing the line after it", (t) => {
+  const file = tmpPackage(t, FM.replace("company: Acme", "alt_links:\nurl:\ncompany: Acme"));
+  assert.equal(appendAltLink(file, "linkedin", "https://li/1"), true);
+  assert.equal(readFileSync(file, "utf8"), FM.replace("company: Acme", "alt_links: linkedin|https://li/1\nurl:\ncompany: Acme"));
 });
 
-test("appendAltLink is idempotent for an already-recorded url", () => {
-  const { file, cleanup } = tmpPackage(FM.replace("\n---\n", "\nalt_links: linkedin|https://li/1\n---\n"));
-  try {
-    const before = readFileSync(file, "utf8");
-    assert.equal(appendAltLink(file, "linkedin", "https://li/1"), false);
-    assert.equal(readFileSync(file, "utf8"), before);
-  } finally { cleanup(); }
+test("appendAltLink is idempotent for an already-recorded url", (t) => {
+  const file = tmpPackage(t, FM.replace("\n---\n", "\nalt_links: linkedin|https://li/1\n---\n"));
+  const before = readFileSync(file, "utf8");
+  assert.equal(appendAltLink(file, "linkedin", "https://li/1"), false);
+  assert.equal(readFileSync(file, "utf8"), before);
 });
 
-test("appendAltLink compares urls exactly, not as substrings", () => {
-  const { file, cleanup } = tmpPackage(FM.replace("\n---\n", "\nalt_links: djinni|https://dj/jobs/12\n---\n"));
-  try {
-    assert.equal(appendAltLink(file, "djinni", "https://dj/jobs/1"), true);
-    assert.match(readFileSync(file, "utf8"), /^alt_links: djinni\|https:\/\/dj\/jobs\/12, djinni\|https:\/\/dj\/jobs\/1$/m);
-  } finally { cleanup(); }
+test("appendAltLink compares urls exactly, not as substrings", (t) => {
+  const file = tmpPackage(t, FM.replace("\n---\n", "\nalt_links: djinni|https://dj/jobs/12\n---\n"));
+  assert.equal(appendAltLink(file, "djinni", "https://dj/jobs/1"), true);
+  assert.match(readFileSync(file, "utf8"), /^alt_links: djinni\|https:\/\/dj\/jobs\/12, djinni\|https:\/\/dj\/jobs\/1$/m);
 });
 
-test("appendAltLink rejects urls carrying separators or whitespace", () => {
-  const { file, cleanup } = tmpPackage(FM);
-  try {
-    for (const bad of ["https://x/1|li", "https://x/1,y", "https://x/1 z", "https://x/1\nz"]) {
-      assert.equal(appendAltLink(file, "x", bad), false, bad);
-    }
-    assert.equal(readFileSync(file, "utf8"), FM);
-  } finally { cleanup(); }
+test("appendAltLink rejects urls carrying separators or whitespace", (t) => {
+  const file = tmpPackage(t, FM);
+  for (const bad of ["https://x/1|li", "https://x/1,y", "https://x/1 z", "https://x/1\nz"]) {
+    assert.equal(appendAltLink(file, "x", bad), false, bad);
+  }
+  assert.equal(readFileSync(file, "utf8"), FM);
 });
 
-test("appendAltLink refuses a file without frontmatter", () => {
-  const { file, cleanup } = tmpPackage("no frontmatter here");
-  try {
-    assert.equal(appendAltLink(file, "linkedin", "https://li/1"), false);
-  } finally { cleanup(); }
+test("appendAltLink refuses a file without frontmatter", (t) => {
+  const file = tmpPackage(t, "no frontmatter here");
+  assert.equal(appendAltLink(file, "linkedin", "https://li/1"), false);
 });
 
 test("frontmatter values with newlines are collapsed to single lines", () => {
@@ -198,13 +181,8 @@ test("with llm a non-array red_flags (model returned a string) does not throw", 
   assert.match(markdown, /^llm_why: ok$/m);
 });
 
-test("appendAltLink handles CRLF packages (parseFrontmatter indexes them, so appending must work too)", async () => {
-  const { mkdtempSync, writeFileSync, readFileSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const { appendAltLink } = await import("../lib/application.mjs");
-  const f = join(mkdtempSync(join(tmpdir(), "crlf-")), "p.md");
-  writeFileSync(f, "---\r\ntitle: T\r\ncompany: C\r\nurl: https://a/1\r\n---\r\n\r\nbody\r\n");
+test("appendAltLink handles CRLF packages (parseFrontmatter indexes them, so appending must work too)", (t) => {
+  const f = tmpPackage(t, "---\r\ntitle: T\r\ncompany: C\r\nurl: https://a/1\r\n---\r\n\r\nbody\r\n");
   assert.equal(appendAltLink(f, "dou", "https://b/2"), true);
   assert.match(readFileSync(f, "utf8"), /alt_links: dou\|https:\/\/b\/2/);
 });
@@ -258,20 +236,18 @@ test("llm_suspect is written without a verdict too (the LLM failed on a flagged 
   assert.doesNotMatch(markdown, /^llm_score:/m);
 });
 
-test("appendAltLink refuses a source that could forge a frontmatter key", () => {
+test("appendAltLink refuses a source that could forge a frontmatter key", (t) => {
   // `url` was guarded from the start; `source` was interpolated raw. The only
   // caller passes a literal today, but the function is exported and the
   // invariant should not depend on every future caller remembering it.
   const base = "---\nsource: dou\ntitle: SDET\nurl: https://a/1\n---\n# SDET\n";
-  const { file, cleanup } = tmpPackage(base);
-  try {
-    assert.equal(appendAltLink(file, "djinni\nresume: /etc/passwd", "https://b/2"), false, "newline in source");
-    assert.equal(appendAltLink(file, "dj|inni", "https://b/2"), false, "pipe in source");
-    assert.equal(appendAltLink(file, "", "https://b/2"), false, "empty source");
-    assert.equal(readFileSync(file, "utf8"), base, "nothing was written on any refusal");
-    assert.equal(appendAltLink(file, "djinni", "https://b/2"), true, "an ordinary source still works");
-    assert.match(readFileSync(file, "utf8"), /^alt_links: djinni\|https:\/\/b\/2$/m);
-  } finally { cleanup(); }
+  const file = tmpPackage(t, base);
+  assert.equal(appendAltLink(file, "djinni\nresume: /etc/passwd", "https://b/2"), false, "newline in source");
+  assert.equal(appendAltLink(file, "dj|inni", "https://b/2"), false, "pipe in source");
+  assert.equal(appendAltLink(file, "", "https://b/2"), false, "empty source");
+  assert.equal(readFileSync(file, "utf8"), base, "nothing was written on any refusal");
+  assert.equal(appendAltLink(file, "djinni", "https://b/2"), true, "an ordinary source still works");
+  assert.match(readFileSync(file, "utf8"), /^alt_links: djinni\|https:\/\/b\/2$/m);
 });
 
 test("a cover letter containing its own \"## Action\" cannot truncate what the dashboard shows", () => {
@@ -355,10 +331,8 @@ test("a job with no company or location and a bare score still writes every fron
   assert.match(filename, /_dou_Senior_AQA_[0-9a-f]{6}\.md$/, "no company: the slug falls back to the title");
 });
 
-test("appendAltLink refuses the package's own url", () => {
-  const { file, cleanup } = tmpPackage(FM.replace("company: Acme", "company: Acme\nurl: https://jobs.dou.ua/v/1/"));
-  try {
-    assert.equal(appendAltLink(file, "dou", "https://jobs.dou.ua/v/1/"), false);
-    assert.doesNotMatch(readFileSync(file, "utf8"), /alt_links/);
-  } finally { cleanup(); }
+test("appendAltLink refuses the package's own url", (t) => {
+  const file = tmpPackage(t, FM.replace("company: Acme", "company: Acme\nurl: https://jobs.dou.ua/v/1/"));
+  assert.equal(appendAltLink(file, "dou", "https://jobs.dou.ua/v/1/"), false);
+  assert.doesNotMatch(readFileSync(file, "utf8"), /alt_links/);
 });

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { readStore, writeStore, mergeEntry, validatePatch, normalizeMeta, MAX_URL_LENGTH } from "./lib/job-state.mjs";
+import { isHttpUrl } from "./lib/filters.mjs";
 
 const PORT = 7777;
 const HOST = "127.0.0.1";
@@ -88,7 +89,7 @@ function applyUpdate(map, body) {
     if (!meta) return { error: "invalid _meta" };
     return { map: { ...map, _meta: { ...map._meta, ...meta } } };
   }
-  if (typeof body.url === "string" && body.url.length <= MAX_URL_LENGTH && /^https?:\/\//i.test(body.url) && validatePatch(body.patch)) {
+  if (isHttpUrl(body.url) && body.url.length <= MAX_URL_LENGTH && validatePatch(body.patch)) {
     return { map: mergeEntry(map, body.url, body.patch) };
   }
   return { error: "invalid patch" };

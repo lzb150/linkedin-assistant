@@ -51,16 +51,10 @@ func openURL(_ s: String) {
     NSWorkspace.shared.open(url)
 }
 
-// Read the Djinni unread state: total count + the unread thread ids (from the
-// `pending` array written by djinni-check.mjs). Missing/old files -> (0, []).
-func djinniUnread() -> (count: Int, ids: [String]) {
-    guard let data = FileManager.default.contents(atPath: djinniStatePath),
-          let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-    else { return (0, []) }
-    let count = max(0, (obj["count"] as? NSNumber)?.intValue ?? 0)
-    let pending = (obj["pending"] as? [[String: Any]]) ?? []
-    let ids = pending.compactMap { $0["id"] as? String }   // djinni-check.mjs always writes string ids
-    return (count, ids)
+// One of the scripts' JSON state files as a dictionary; nil when missing or invalid.
+func readJSONObject(_ path: String) -> [String: Any]? {
+    guard let data = FileManager.default.contents(atPath: path) else { return nil }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
 }
 
 // The user just opened the unread thread/bucket, so the badge would otherwise
@@ -80,13 +74,12 @@ func djinniUnread() -> (count: Int, ids: [String]) {
 func withStateLock(_ path: String, _ body: () -> Void) {
     let lock = path + ".lock"
     var held: NSNumber? = nil   // inode of the directory we created
-    var gaveUp = false
     let start = Date()
-    while held == nil && !gaveUp && Date().timeIntervalSince(start) < 2 {
+    while held == nil && Date().timeIntervalSince(start) < 2 {
         do {
             try FileManager.default.createDirectory(atPath: lock, withIntermediateDirectories: false)
             held = (try? FileManager.default.attributesOfItem(atPath: lock))?[.systemFileNumber] as? NSNumber
-            if held == nil { gaveUp = true }   // vanished at once: go ahead unlocked
+            if held == nil { break }   // vanished at once: go ahead unlocked
         } catch {
             // Only "already exists" means someone holds it; any other error
             // means this directory cannot hold a lock at all: go ahead unlocked.
@@ -132,9 +125,7 @@ func clearBadge(_ path: String, opened: [String]? = nil) {
 
 private func clearBadgeLocked(_ path: String, opened: [String]?) {
     var keep: [[String: Any]] = []
-    if let opened = opened,
-       let data = FileManager.default.contents(atPath: path),
-       let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+    if let opened = opened, let obj = readJSONObject(path) {
         keep = ((obj["pending"] as? [[String: Any]]) ?? []).filter { !opened.contains(($0["id"] as? String) ?? "") }
     }
     let state: [String: Any] = ["count": keep.count, "pending": keep, "updatedAt": ISO8601DateFormatter().string(from: Date()), "clearedBy": "activation"]
@@ -157,8 +148,9 @@ private func clearBadgeLocked(_ path: String, opened: [String]?) {
 //     inbox; none bannered, only unread over the scan cap: the unread filter).
 //   - otherwise -> open the jobs dashboard (the original behaviour).
 func handleActivation() {
-    let (count, ids) = djinniUnread()
+    let count = unreadCountAt(djinniStatePath)
     if count > 0 {
+        let ids = pendingIds(djinniStatePath)   // djinni-check.mjs always writes string ids
         // Only a purely numeric id is safe to splice into a path; anything else
         // (junk in the state file) falls back to the unread bucket.
         let url = ids.count == 1 && !ids[0].isEmpty && Int(ids[0]) != nil
@@ -192,18 +184,12 @@ func handleActivation() {
 
 // The string `id`s of one notify-state file's `pending` list (missing/invalid -> []).
 func pendingIds(_ path: String) -> [String] {
-    guard let data = FileManager.default.contents(atPath: path),
-          let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-    else { return [] }
-    return ((obj["pending"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
+    return ((readJSONObject(path)?["pending"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
 }
 
 // Read the "count" field from one notify-state JSON file (missing/invalid -> 0).
 func unreadCountAt(_ path: String) -> Int {
-    guard let data = FileManager.default.contents(atPath: path),
-          let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-          let n = (obj["count"] as? NSNumber)?.intValue else { return 0 }
-    return max(0, n)
+    return max(0, (readJSONObject(path)?["count"] as? NSNumber)?.intValue ?? 0)
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -321,8 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let pending = names.sorted().filter { $0.hasSuffix(".json") && !inFlight.contains($0) }
         for name in pending.prefix(5) {
             let path = (bannersDir as NSString).appendingPathComponent(name)
-            guard let data = fm.contents(atPath: path),
-                  let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+            guard let obj = readJSONObject(path),
                   let message = obj["message"] as? String else {
                 try? fm.removeItem(atPath: path)   // unreadable/malformed: drop, never retry
                 continue
