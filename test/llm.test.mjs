@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assertLinear } from "./helpers/linear.mjs";
-import { extractJSON, numericScore, llmJSON, buildJobPrompt, llmRejects, injectionMarkers, sanitizeVacancyText, killLiveChildren, BLOCKLIST } from "../lib/llm.mjs";
+import { extractJSON, numericScore, llmJSON, buildJobPrompt, llmRejects, injectionMarkers, sanitizeVacancyText, killLiveChildren, BLOCKLIST, SYSTEM_PROMPT } from "../lib/llm.mjs";
 
 test("llmRejects: below minScore → true; at/above, unset minScore, or CLI failure (null) → false", () => {
   assert.equal(llmRejects({ score: 49 }, 50), true);
@@ -72,6 +72,7 @@ test("llmJSON passes model and prompt to the CLI", async () => {
   assert.equal(seen.stdin, "my prompt", "prompt goes over stdin, never argv (ps-visible, 128 KB argv cap on Linux)");
   assert.deepEqual(seen.args, [
     "-p", "--model", "haiku",
+    "--system-prompt", SYSTEM_PROMPT,   // not Claude Code's own coding-agent prompt
     "--setting-sources", "project",   // no ~/.claude: global CLAUDE.md, hooks, plugins stay out of the screener
     "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
     "--no-session-persistence",   // no transcript (resume included) left in ~/.claude/projects per call
