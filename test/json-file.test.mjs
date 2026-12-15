@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync, chmodSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync, readdirSync, readFileSync, chmodSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "../lib/json-file.mjs";
+import { tmpDir } from "./helpers/e2e.mjs";
 
 test("readJson: parsed value, fallback ONLY for a missing file, throws on a malformed one", (t) => {
   // The malformed case was asserted the other way round until the callers were
@@ -13,8 +13,7 @@ test("readJson: parsed value, fallback ONLY for a missing file, throws on a malf
   // accumulated state, and the fresh data written over it hid the loss.
   // "Missing" still means "start empty"; anything else is now the caller's
   // decision to make out loud.
-  const dir = mkdtempSync(join(tmpdir(), "rj-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tmpDir(t, "rj-");
   writeFileSync(join(dir, "ok.json"), '{"a":1}');
   writeFileSync(join(dir, "bad.json"), "{not json");
   assert.deepEqual(readJson(join(dir, "ok.json"), {}), { a: 1 });
@@ -24,8 +23,7 @@ test("readJson: parsed value, fallback ONLY for a missing file, throws on a malf
 });
 
 test("writeJsonAtomic round-trips through readJson and leaves no .tmp behind", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "rj-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tmpDir(t, "rj-");
   writeJsonAtomic(join(dir, "s.json"), { x: [1, 2] });
   assert.deepEqual(readJson(join(dir, "s.json"), null), { x: [1, 2] });
   assert.deepEqual(readdirSync(dir), ["s.json"]);
@@ -34,8 +32,7 @@ test("writeJsonAtomic round-trips through readJson and leaves no .tmp behind", (
 // writeSync can return short; writeFileSync loops. A truncated file here would
 // be exactly the half-written state the module exists to prevent.
 test("writeTextAtomic writes a payload larger than one pipe buffer in full", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "rj-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tmpDir(t, "rj-");
   const big = "x".repeat(8 * 1024 * 1024);
   writeTextAtomic(join(dir, "big.txt"), big);
   assert.equal(readFileSync(join(dir, "big.txt"), "utf8").length, big.length);
@@ -45,8 +42,7 @@ test("writeTextAtomic writes a payload larger than one pipe buffer in full", (t)
 // call creates: rename(2) swaps in the tmp inode, so the previous mode is gone.
 // Pinned so the comment and the behaviour cannot drift apart again.
 test("writeTextAtomic re-creates an existing file as 0600, whatever mode it had", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "rj-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tmpDir(t, "rj-");
   const file = join(dir, "state.json");
   writeFileSync(file, "{}");
   chmodSync(file, 0o644);

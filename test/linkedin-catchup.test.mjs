@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, writeFileSync, mkdirSync } from "node:fs";
-import { createServer } from "node:http";
 import { makeProject, runScript, SKILLS_FIXTURE } from "./helpers/e2e.mjs";
+import { rss, serveFeed } from "./helpers/jobs-pipeline.mjs";
 
 const DARK = "Current System Capabilities are: CPU Network Disk";
 const FULL = "Current System Capabilities are: CPU Graphics Audio Network";
@@ -20,12 +20,7 @@ export const chromium = { launchPersistentContext: async (dir) => {
   throw new Error("fake launch failure");
 } };`;
 
-async function serveEmptyFeed(t) {
-  const srv = createServer((_req, res) => { res.setHeader("content-type", "application/rss+xml"); res.end("<?xml version=\"1.0\"?><rss><channel></channel></rss>"); });
-  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
-  t.after(() => srv.close());
-  return `http://127.0.0.1:${srv.address().port}/rss`;
-}
+const serveEmptyFeed = (t) => serveFeed(t, () => rss([]));
 
 function project(t, feedUrl, pmset) {
   return makeProject(t, {

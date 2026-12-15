@@ -3,10 +3,11 @@
 // its controls (dashboard.mjs header, lib/dashboard-render.mjs cards), so a
 // test fails when a screen-reader user would lose a control too. Methods are
 // user actions; the specs own every assertion.
+import { reEsc } from "../../lib/regex.mjs";
 
 // Card names start with the job title and may carry a ", viewed" / ", closed"
 // cue or a NEW ribbon after it: match the title as a whole-word prefix.
-export const titlePattern = (title) => new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`);
+export const titlePattern = (title) => new RegExp(`^${reEsc(title)}(?!\\w)`);
 
 export class JobCard {
   constructor(root) {

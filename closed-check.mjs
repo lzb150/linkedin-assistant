@@ -11,11 +11,10 @@
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { DAY_MS } from "./lib/local-day.mjs";
 import { readStoreOrExit, writeStore, mergeEntry, STATE_SERVER_URL } from "./lib/job-state.mjs";
 import { writeJsonAtomic, readJson } from "./lib/json-file.mjs";
 import { log, stampHeartbeat } from "./lib/notify.mjs";
-import { isClosed, selectCandidates, selectReprobes, planArchive, onBoardHost, MARKER_LANG } from "./lib/closed.mjs";
+import { isClosed, selectCandidates, selectReprobes, planArchive, planPrune, mayClose, onBoardHost, MARKER_LANG } from "./lib/closed.mjs";
 import { bodyText, discardBody, fetchFollow } from "./lib/sources/html.mjs";
 import { readPackages, archivePackages, markClosed } from "./lib/packages.mjs";
 import { acquireRunLockOrExit } from "./lib/run-lock.mjs";
@@ -67,21 +66,20 @@ const saveChecked = () => { if (checkedReadable) writeJsonAtomic(CHECKED, { ...c
 // payload a dashboard click sends, and the file is never written from here. A
 // server that is down (launchd restarting it) takes the direct path, as
 // before; one that goes away mid-run flips to it with a line in the log.
-const STATE_SERVER = STATE_SERVER_URL;
 let viaServer = await (async () => {
   try {
-    const res = await fetch(`${STATE_SERVER}/health`, { signal: AbortSignal.timeout(1000) });
+    const res = await fetch(`${STATE_SERVER_URL}/health`, { signal: AbortSignal.timeout(1000) });
     await discardBody(res);
     return res.status === 200;
   } catch { return false; }
 })();
 async function serverRead() {
-  const res = await fetch(`${STATE_SERVER}/state`, { signal: AbortSignal.timeout(5000) });
+  const res = await fetch(`${STATE_SERVER_URL}/state`, { signal: AbortSignal.timeout(5000) });
   if (!res.ok) { await discardBody(res); throw new Error(`GET /state ${res.status}`); }
   return res.json();
 }
 async function serverPatch(url, patch) {
-  const res = await fetch(`${STATE_SERVER}/state`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, patch }), signal: AbortSignal.timeout(5000) });
+  const res = await fetch(`${STATE_SERVER_URL}/state`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, patch }), signal: AbortSignal.timeout(5000) });
   await discardBody(res);
   if (!res.ok) throw Object.assign(new Error(`POST /state ${res.status}`), { status: res.status });
 }
@@ -124,7 +122,7 @@ const todo = [
   ...selectReprobes({ packages, stateMap: stateAtStart, gone, tried }),               // the second look at a 404 closure
 ];
 log(`closed-check: probing ${todo.length} of ${packages.length} package url(s)`);
-const byUrl = new Map(packages.map((p) => [p.url, p]));
+const labelOf = new Map(packages.map((p) => [p.url, `${p.title} @ ${p.company}`]));   // every probed url is a package's
 
 // The probe loop runs for minutes; dashboard clicks land on the store
 // meanwhile. Closures are decided against a FRESH read of it (never against
@@ -133,16 +131,11 @@ const byUrl = new Map(packages.map((p) => [p.url, p]));
 // candidates were New/Viewed at the start, re-check now.
 const pending = [];   // closed urls not yet applied to the store
 let saved = 0;
-// The one "may we still close this url?" rule, re-decided against whatever the
-// store holds now: only a candidate still New (no entry) or Viewed may be
-// closed, so any status set while we were probing wins. Both the mid-run flush
-// and the final replay below ask this, and they used to spell it two inverted ways.
-const closable = (map, url) => { const st = map[url]?.status; return !st || st === "viewed"; };
 // The closures of `urls` still allowed against `map`, as edits; the rest are reported.
 function closures(map, urls) {
   const edits = [];
   for (const url of urls) {
-    if (!closable(map, url)) { log(`  · kept ${map[url].status}: ${url} (changed during the run)`); continue; }
+    if (!mayClose(map, url)) { log(`  · kept ${map[url].status}: ${url} (changed during the run)`); continue; }
     edits.push({ url, patch: CLOSE });
   }
   return edits;
@@ -155,8 +148,8 @@ async function flush() {
   const map = await readLive("closed-check: store unreadable mid-run — closures not saved");
   const edits = closures(map, pending);
   await save(map, edits);
-  // Emptied only once saved: a failed write leaves them for the next flush
-  // and the final replay. (Nothing is pushed meanwhile: the probe loop awaits us.)
+  // Emptied only once saved: a failed write leaves them for the next flush.
+  // (Nothing is pushed meanwhile: the probe loop awaits us.)
   pending.length = 0;
   saved += edits.length;
   // Dated now, not at the probe: settleReprobe reads a store entry updated more
@@ -184,8 +177,7 @@ async function reopen(url, source, status, closedAt) {
   const e = map[url];
   if (e?.status !== "closed" || Date.parse(e.updatedAt || "") > closedAt + 60_000) return;
   await save(map, [{ url, patch: REOPEN }]);
-  const p = byUrl.get(url);
-  log(`  ↺ reopened [${status}] ${source}: ${p ? `${p.title} @ ${p.company}` : url} (the board answers again)`);
+  log(`  ↺ reopened [${status}] ${source}: ${labelOf.get(url)} (the board answers again)`);
 }
 
 // A schedule the Mac slept through fires inside a DarkWake, and on battery
@@ -216,8 +208,7 @@ for (const { url, source, reprobe } of todo) {
     else if (isClosed({ source, status, html })) {
       pending.push(url);
       if (status !== 200) gone[url] = new Date().toISOString();
-      const p = byUrl.get(url);
-      log(`  ✗ closed [${status}] ${source}: ${p ? `${p.title} @ ${p.company}` : url}`);
+      log(`  ✗ closed [${status}] ${source}: ${labelOf.get(url)}`);
     }
   } catch (e) { tried[url] = new Date().toISOString(); log(`  · ${url} — ${e.message}`); }   // network trouble: not checked, retried tomorrow
   // Politeness pause after EVERY probe, failed ones too (a `continue` in the
@@ -230,13 +221,10 @@ for (const { url, source, reprobe } of todo) {
     catch (e) { log(`  · mid-run save failed (${e.message}) — closures kept for the next save`); }
   }
 }
-// Decided now, written below together with the prune: planArchive and the
-// prune count want the store as it will be once the closures are in.
-let stateMap = await readLive("closed-check: store unreadable at the end of the run — closures not saved");
-const closing = closures(stateMap, pending);   // `pending` is replayed onto a fresher store below
-const savedNow = closing.length;
-saved += savedNow;
-for (const { url, patch } of closing) stateMap = mergeEntry(stateMap, url, patch);
+// The closures still pending go in first: planArchive and the prune want the
+// store with them in it.
+if (pending.length) await flush();
+const stateMap = await readLive("closed-check: store unreadable at the end of the run — nothing archived or pruned");
 // Archive BEFORE pruning, and prune by what actually moved: a package whose
 // rename failed is still in applications/ and needs its state entry, or it
 // reappears as New on the dashboard.
@@ -253,39 +241,21 @@ for (const file of archived) {
   try { markClosed(join(APPS, "archive"), file, closedAt.get(file)); }
   catch (err) { log(`  · could not mark ${file} closed: ${err.message}`); }
 }
-// State entries for urls with no live package (archived now or earlier, pruned,
-// or never had one) are dropped — if untouched for a day: a package jobs.mjs
-// wrote during the probe, already clicked on the dashboard, is not in our
-// package list yet and must survive. Only when packages/ read as non-empty: an
-// unreadable applications/ must not wipe the store (cf. the 448-entry wipe).
+// State entries left without a package are dropped (lib/closed.mjs planPrune).
+// Only when packages/ read as non-empty: an unreadable applications/ must not
+// wipe the store (cf. the 448-entry wipe).
 const live = new Set(packages.filter((p) => !archived.has(p.file)).map((p) => p.url));
-const staleBefore = Date.now() - DAY_MS;
-// A missing updatedAt counts as old enough — the same reading planArchive uses.
-// While the two disagreed, a legacy entry could be archived and then never
-// pruned, so it sat in the store forever with no package behind it.
-const stale = (e) => { const t = Date.parse(e?.updatedAt || ""); return !Number.isFinite(t) || t < staleBefore; };
-// An entry with a note is kept: the note is the owner's own text, and pruning
-// it with the package left it only in the snapshots and backups.
-const prunable = (map, u) => u !== "_meta" && !live.has(u) && stale(map[u]) && !map[u]?.note;
-// Counted on the map we actually write, not on the one read before the renames:
-// the first pass used to prune `stateMap`, which is then thrown away, so the
-// logged number could disagree with what was really removed.
-const wouldPrune = mayPrune() ? Object.keys(stateMap).filter((u) => prunable(stateMap, u)).length : 0;
 let pruned = 0;
-if (savedNow || wouldPrune) {
+if (mayPrune() && planPrune({ stateMap, live }).length) {
   // archivePackages just spent one renameSync per archived package, and a
   // dashboard click lands on the store meanwhile. Writing the map read before
-  // those renames would clobber it, so re-read now and replay our own two
-  // edits — the closures and the prune — onto whatever is there. Both are
-  // re-decided against the fresh entry, so a status set in the window wins.
-  const out = await readLive("closed-check: store unreadable before the final write — closures not saved");
-  const edits = pending.filter((u) => closable(out, u)).map((url) => ({ url, patch: CLOSE }));
-  if (mayPrune()) for (const url of Object.keys(out)) if (prunable(out, url)) { edits.push({ url, patch: CLEAR }); pruned++; }
+  // those renames would clobber it, so re-read now and decide again against the
+  // fresh entries: a status set in the window wins. Counted there too — the
+  // logged number used to disagree with what was really removed.
+  const out = await readLive("closed-check: store unreadable before the final write — nothing pruned");
+  const edits = planPrune({ stateMap: out, live }).map((url) => ({ url, patch: CLEAR }));
   await save(out, edits);
-  // Dated at the save, as flush() does: settleReprobe reads a store entry
-  // updated more than a minute after this stamp as the owner's click.
-  const at = new Date().toISOString();
-  for (const { url, patch } of edits) if (patch === CLOSE && gone[url]) gone[url] = at;
+  pruned = edits.length;
 }
 // Check stamps AFTER the store: a crash between the two must lose a re-probe, not a closure.
 // Forget stamps for urls that no longer have a package (pruned) so the file stays bounded.

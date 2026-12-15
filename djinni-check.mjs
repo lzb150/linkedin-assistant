@@ -37,7 +37,7 @@ let unreadThreads = []; // [{ id, label }] persisted so Jobs.app can open them
 
 const outcome = await runScan({ profile: PROFILE, app: "Djinni assistant", scan });
 
-async function scan(page, _ctx, signal) {
+async function scan(page, signal) {
   if (await openUnread(page) === LOGGED_OUT) return LOGGED_OUT;
   // Keep the Dock-badge daemon (Jobs.app) alive.
   ensureJobsApp();

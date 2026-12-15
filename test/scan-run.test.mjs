@@ -27,14 +27,14 @@ test("runScan: the scan's signal aborts at the deadline, so a late resume can sk
   const outcome = await runScan({
     ...quiet,
     launch: async () => fakeCtx(),
-    scan: async (_page, _ctx, s) => { signal = s; await new Promise((r) => { wake = r; }); },
+    scan: async (_page, s) => { signal = s; await new Promise((r) => { wake = r; }); },
     deadlineMs: 50,
   });
   assert.equal(outcome, "failed");
   assert.equal(signal.aborted, true, "a scan resuming after finish() sees the abort");
   wake();
   let fine;
-  await runScan({ ...quiet, launch: async () => fakeCtx(), scan: async (_p, _c, s) => { fine = s; }, deadlineMs: 1000 });
+  await runScan({ ...quiet, launch: async () => fakeCtx(), scan: async (_p, s) => { fine = s; }, deadlineMs: 1000 });
   assert.equal(fine.aborted, false, "a scan within budget is never aborted");
 });
 

@@ -1,25 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, chmodSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, chmodSync } from "node:fs";
 import { join } from "node:path";
-import { startBotApi as botApi } from "./helpers/e2e.mjs";
+import { startBotApi as botApi, tmpDir } from "./helpers/e2e.mjs";
 import { readTelegramConfig, queueTelegram, drainOutbox, jobMessage, alertMessage, startSender, clip } from "../lib/telegram.mjs";
 import { localDay } from "../lib/local-day.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const quiet = () => {};
 
-function tmp(t) {
-  const dir = mkdtempSync(join(tmpdir(), "tg-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  return dir;
-}
-
 // A configured project: telegram.json pointing at `apiBase`, and an outbox
 // holding `files` ([name, html] pairs; the name's leading number is its queue time).
 function setup(t, apiBase, files = []) {
-  const dir = tmp(t);
+  const dir = tmpDir(t, "tg-");
   const config = join(dir, "telegram.json");
   writeFileSync(config, JSON.stringify({ token: "123:SECRET", chatId: "42", apiBase }));
   const outbox = join(dir, "outbox");
@@ -29,7 +22,7 @@ function setup(t, apiBase, files = []) {
 }
 
 test("readTelegramConfig: off unless both a token and a chat id are set", (t) => {
-  const f = join(tmp(t), "telegram.json");
+  const f = join(tmpDir(t, "tg-"), "telegram.json");
   const logs = [];
   const say = (...a) => logs.push(a.join(" "));
   assert.equal(readTelegramConfig(f, { log: say }), null, "missing file");
@@ -46,7 +39,7 @@ test("readTelegramConfig: off unless both a token and a chat id are set", (t) =>
 });
 
 test("queueTelegram: without a config it queues nothing and starts no sender", (t) => {
-  const dir = tmp(t);
+  const dir = tmpDir(t, "tg-");
   let started = 0;
   const queued = queueTelegram("x", { config: join(dir, "none.json"), dir: join(dir, "outbox"), start: () => started++ });
   assert.equal(queued, false);
@@ -69,7 +62,7 @@ test("queueTelegram: one file per message, in queue order even within one millis
 
 test("queueTelegram: an unwritable outbox is logged, never thrown", (t) => {
   const { config } = setup(t, "http://unused");
-  const file = join(tmp(t), "a-file");
+  const file = join(tmpDir(t, "tg-"), "a-file");
   writeFileSync(file, "");
   const logs = [];
   const queued = queueTelegram("x", { config, dir: join(file, "outbox"), start: quiet, log: (...a) => logs.push(a.join(" ")) });
@@ -228,21 +221,21 @@ async function senderLog(root, before) {
 }
 
 test("startSender: starts the detached sender with the day's telegram log as its output, creating logs/ on a fresh root", async (t) => {
-  const root = join(tmp(t), "fresh", "root"), logs = [], before = localDay();   // nothing exists yet: logs/ needs a recursive mkdir
+  const root = join(tmpDir(t, "tg-"), "fresh", "root"), logs = [], before = localDay();   // nothing exists yet: logs/ needs a recursive mkdir
   startSender({ root, platform: "linux", log: (...a) => logs.push(a.join(" ")) });
   assert.match(await senderLog(root, before) || "", /^telegram_\d{8}\.log$/, "the child wrote into logs/telegram_YYYYMMDD.log");
   assert.deepEqual(logs, [], "no start failure reported");
 });
 
 test("startSender: on macOS the sender runs under caffeinate so a DarkWake run does not sleep mid-send", { skip: !existsSync("/usr/bin/caffeinate") && "no /usr/bin/caffeinate here" }, async (t) => {
-  const root = tmp(t), logs = [], before = localDay();
+  const root = tmpDir(t, "tg-"), logs = [], before = localDay();
   startSender({ root, platform: "darwin", log: (...a) => logs.push(a.join(" ")) });
   assert.ok(await senderLog(root, before), "caffeinate ran the sender, whose error reached the log");
   assert.deepEqual(logs, []);
 });
 
 test("startSender: a logs dir it cannot create is reported, never thrown", (t) => {
-  const root = join(tmp(t), "not-a-dir");
+  const root = join(tmpDir(t, "tg-"), "not-a-dir");
   writeFileSync(root, "");   // logs/ under a regular file: ENOTDIR
   const logs = [];
   assert.doesNotThrow(() => startSender({ root, platform: "linux", log: (...a) => logs.push(a.join(" ")) }));

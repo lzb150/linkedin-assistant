@@ -41,9 +41,6 @@ export const JOBS = {
   },
 };
 
-// Board order of the cards on the page: LLM-scored first, then keyword score.
-export const CARD_ORDER = ["acme", "globex", "initech", "umbrella", "nowhere"].map((k) => JOBS[k].title);
-
 // The state every test starts from unless it says otherwise: closed-check
 // already marked Umbrella closed, nothing else touched.
 export const DEFAULT_STATE = { _meta: {}, [JOBS.umbrella.url]: { status: "closed" } };
