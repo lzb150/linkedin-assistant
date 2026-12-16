@@ -214,3 +214,9 @@ test("fetchDou counts a 200 that is no feed (a block page) as a failed feed", as
   await assert.rejects(fetchDou({ feeds: ["http://x/1"] }, (l) => lines.push(l)), /all 1 DOU feed\(s\) failed/);
   assert.match(lines.join("\n"), /not a feed/);
 });
+
+test("parseRss trims the link, so a pretty-printed feed keeps the urls the seen store knows", () => {
+  const pretty = fixture.replace(/<link>([^<]+)<\/link>/g, "<link>\n      $1\n    </link>");
+  assert.notEqual(pretty, fixture);
+  assert.deepEqual(parseRss(pretty).map((j) => j.url), parseRss(fixture).map((j) => j.url));
+});

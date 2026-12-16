@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseDarkWake, parseOnAC, darkWakeOnBattery } from "../lib/wake.mjs";
+import { parseDarkWake, parseOnAC, darkWakeOnBattery, darkWakeWatch } from "../lib/wake.mjs";
 
 const FULL = "Current System Capabilities are: CPU Graphics Audio Network \nCurrent Power State: 4\n";
 const DARK = "Current System Capabilities are: CPU Network Disk \nCurrent Power State: 4\n";
@@ -33,4 +33,16 @@ test("darkWakeOnBattery: only a DarkWake on battery defers LinkedIn", () => {
 
 test("darkWakeOnBattery: pmset missing or failing answers false", () => {
   assert.equal(darkWakeOnBattery(() => { throw new Error("spawnSync pmset ENOENT"); }), false);
+});
+
+test("darkWakeWatch: one pmset read answers every call inside the window, and the next window reads again", () => {
+  let reads = 0, state = DARK, now = 1_000;
+  const asleep = darkWakeWatch({ ttlMs: 10_000, run: (arg) => { if (arg === "systemstate") reads++; return pmset(state, BATT)(arg); }, now: () => now });
+  for (let i = 0; i < 20; i++) assert.equal(asleep(), true);
+  assert.equal(reads, 1, "20 deferred matches in a row cost one read, not 20");
+  state = FULL; now += 9_999;
+  assert.equal(asleep(), true, "still inside the window");
+  now += 1;
+  assert.equal(asleep(), false, "a new window sees the Mac awake");
+  assert.equal(reads, 2);
 });
