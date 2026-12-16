@@ -69,3 +69,16 @@ test("loadSeenStore drops entries older than the TTL", (t) => {
   assert.equal(s.has("junk"), false);
   assert.equal(s.size, 1);
 });
+
+test("seen-store: valid JSON of the wrong shape is set aside like a corrupt file, not loaded as keys", (t) => {
+  for (const [name, body] of [["array", '["https://a/1","https://a/2"]'], ["string", '"2026-12-16T10:00:00.000Z"'], ["number", "7"]]) {
+    const p = join(tmpDir(t), "seen.json");
+    writeFileSync(p, body);
+    const warned = [];
+    const store = loadSeenStore(p, { warn: (m) => warned.push(m) });
+    assert.equal(store.size, 0, name);
+    assert.equal(store.has("0"), false, name);
+    assert.match(warned.join(), /not a JSON object.*moved to/, name);
+    assert.equal(readdirSync(dirname(p)).filter((f) => f.includes(".corrupt-")).length, 1, `${name}: the file is kept aside`);
+  }
+});

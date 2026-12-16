@@ -106,3 +106,15 @@ test("the Russian and English word ranges keep their floor", () => {
   assert.equal(extractSalary("from 3 to 5 years of experience"), null, "experience is not money");
   assert.equal(extractSalary("a team growing from 10 to 25 engineers"), null);
 });
+
+test("a span of years before a currency word is not a salary", () => {
+  assert.equal(extractSalary("Company founded 2020-2024 USD funding rounds"), null);
+  assert.equal(extractSalary("experience 2018–2023 USD/EUR trading"), null);
+  assert.equal(extractSalary("On the market 2019 - 2025 USD accounts. Salary: $4000–5000"), "$4000–5000", "the real salary behind it is still found");
+});
+
+test("a range that only looks like years is still a salary when it is marked as money", () => {
+  assert.equal(extractSalary("2000-2500 USD"), "2000-2500 USD", "the upper bound is no year");
+  assert.equal(extractSalary("$2000-2030"), "$2000-2030");
+  assert.equal(extractSalary("2020-2030k USD"), "2020-2030k USD");
+});

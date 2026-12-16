@@ -223,3 +223,28 @@ test("fetchDjinni reads a 200 without the search page's filter column as a cut, 
   body = '<html><div class="jobs-filter__set"></div></html>';
   assert.deepEqual(await fetchDjinni({ enabled: true, searches: ["https://djinni.co/jobs/?a=1"] }, () => {}), []);
 });
+
+// Djinni changed the card markup between 2026-11-12 and 2026-12-16: the company span and the
+// meta line got new classes, and every package since had company "—" and location "—", which
+// also let every Djinni job through the country filter (an empty location is eligible).
+const listing2026 = readFileSync(join(__dir, "../fixtures/sources/djinni-listing-2026-12.html"), "utf8");
+
+test("parseCard reads company and location from the card markup of 2026-12", () => {
+  const [office, remote] = splitCards(listing2026).map(parseCard);
+  assert.equal(office.title, "Junior Automation Engineer / Web Automation Specialist");
+  assert.equal(office.company, "SoftSvit");
+  assert.match(office.location, /^Тільки офіс · Україна \(Київ\)/);
+  assert.equal(remote.company, "StellarTech");
+  assert.match(remote.location, /^Тільки віддалено · Країни ЄС · 5 років досвіду/);
+});
+
+test("fetchDjinni: a page whose cards all lack company and location is a cut (markup drift), not jobs that pass the country filter", async (t) => {
+  const bare = (id) => `<div id="job-item-${id}"><a href="/jobs/${id}-x/">x</a><h2 class="job-item__position">QA ${id}</h2></div>`;
+  const realFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = realFetch; });
+  globalThis.fetch = async (url) => ({ ok: true, status: 200, url: String(url), headers: { get: () => null }, text: async () => `<html><div class="jobs-filter"></div>${bare(1)}${bare(2)}</html>` });
+  const lines = [];
+  const two = { enabled: true, fullDescription: false, pages: 1, searches: ["https://djinni.co/jobs/?a=1", "https://djinni.co/jobs/?a=2"] };
+  await assert.rejects(fetchDjinni(two, (l) => lines.push(l)), /all 2 Djinni search\(es\) failed/);
+  assert.match(lines.join("\n"), /no company or location on any card \(Djinni markup changed\?\)/);
+});

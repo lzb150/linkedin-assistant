@@ -291,3 +291,18 @@ test("publicFetch: reads a plain body and a gzip one, whatever the header's case
   assert.equal(unzipped.headers.get("content-encoding"), null);
   assert.equal(await unzipped.text(), "<p>job</p>");
 });
+
+// A reply's preview block quotes the post it answers in a div of its own, before the reply's text
+// (live markup, t.me/s/durov 2026-12-16). Read by class prefix, the quote was taken for the post.
+test("parseChannel: a reply is read by its own text, not by the post it quotes", () => {
+  const post = (id, inner) => `<div class="tgme_widget_message_wrap js-widget_message_wrap"><div class="tgme_widget_message" data-post="remote_qa_jobs/${id}">${inner}</div></div>`;
+  const quote = `<a class="tgme_widget_message_reply user-color-12" href="https://t.me/remote_qa_jobs/10"><div class="tgme_widget_message_author"><span>Remote QA jobs</span></div><div class="tgme_widget_message_text js-message_reply_text" dir="auto"><b>Company name</b>: OldCo <b>Title</b>: Old Job</div></a>`;
+  const text = (body) => `<div class="tgme_widget_message_text js-message_text" dir="auto">${body}</div>`;
+  const page = `<section class="tgme_channel_history js-message_history">`
+    + post(11, quote + text("<b>Company name</b>: NewCo<br/><b>Title</b>: New Job<br/><b>Remote</b>: Yes"))
+    + post(12, quote + text("Thanks, this one is closed."))
+    + post(13, quote)
+    + `</section>`;
+  const { jobs } = parseChannel(page, "remote_qa_jobs");
+  assert.deepEqual(jobs.map((j) => [j.title, j.company, j.url]), [["New Job", "NewCo", "https://t.me/remote_qa_jobs/11"]]);
+});
