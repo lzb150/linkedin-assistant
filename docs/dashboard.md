@@ -104,7 +104,8 @@ their own **Applied** header tab (off by default) and are archived 90 days after
 the last change.
 
 Every attempt is appended to `apply-log.jsonl` (time, url, outcome; never the
-letter) and the weekly report counts the week's applications. To watch it work
+letter) and the weekly report counts the week's Apply-button sends
+(applications you sent by hand, DOU included, are not in that count). To watch it work
 without sending, start the server with `APPLY_DRY_RUN=1`: the letter is filled
 in and the submit button is not pressed.
 

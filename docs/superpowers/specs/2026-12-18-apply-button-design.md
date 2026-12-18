@@ -1,6 +1,8 @@
 # Apply button for Djinni and DOU — design
 
-Date: 2026-12-18. Status: approved by the owner 2026-12-18.
+Date: 2026-12-18. Status: approved by the owner 2026-12-18. Amended the same
+day for DOU: the tool sends on Djinni only; a DOU card opens DOU's own form
+(see "DOU (second phase)"). Where the text below says "Djinni and DOU", read it so.
 
 ## Intent
 

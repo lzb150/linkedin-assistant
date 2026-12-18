@@ -214,6 +214,49 @@ test.describe("Apply button", () => {
       await page.evaluate(() => { window.open = () => null; });
       await acme.openApplyForm();
       await expect(acme.applyResult).toHaveText("Letter copied — the browser blocked the new tab: use Open job ↗");
+      expect(await dashboard.clipboardText()).toBe(JOBS.acme.cover.replaceAll("\u200b", ""));
+    });
+
+    // Review 2026-12-18 #1: two clicks must not open two tabs.
+    test("a double click opens one tab", async ({ dashboard, page }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await recordOpens(page);
+      await acme.openApplyButton.dblclick();
+      await expect(acme.applyResult).toHaveText(/^Letter copied — paste/);
+      expect(await opened(page)).toHaveLength(1);
+      await expect(acme.openApplyButton).toBeEnabled();
+    });
+
+    test("the form hash replaces the url's own hash and keeps its query", async ({ dashboard, page }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await recordOpens(page);
+      await acme.root.evaluate((el) => { el.dataset.url = "https://jobs.example.test/v/1/?from=rss#reviews"; });
+      await acme.openApplyForm();
+      await expect(acme.applyResult).toHaveText(/^Letter copied — paste/);
+      expect(await opened(page)).toEqual([["https://jobs.example.test/v/1/?from=rss#apply", "_blank"]]);
+    });
+
+    // Review 2026-12-18 #2: a url the page cannot parse must not leave the click silent.
+    test("an unparsable vacancy link says so and opens nothing", async ({ dashboard, page }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await recordOpens(page);
+      await acme.root.evaluate((el) => { el.dataset.url = "https://"; });
+      await acme.openApplyForm();
+      await expect(acme.applyResult).toHaveText("Bad vacancy link — use Open job ↗ and Copy letter");
+      expect(await opened(page)).toEqual([]);
+    });
+
+    test("a closed DOU card has neither button", async ({ dashboard }) => {
+      await dashboard.toggleNewTab();
+      await dashboard.toggleViewedTab();   // both off: the closed card shows
+      const closed = dashboard.card(JOBS.umbrella.title);
+      await closed.openCoverLetter();
+      await expect(closed.copyButton).toBeVisible();
+      await expect(closed.openApplyButton).toBeHidden();
+      await expect(closed.markAppliedButton).toBeHidden();
     });
   });
 
