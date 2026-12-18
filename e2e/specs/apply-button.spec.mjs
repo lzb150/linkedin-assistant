@@ -59,12 +59,13 @@ test.describe("Apply button", () => {
       expect(server.applyCalls).toHaveLength(0);
     });
 
-    test("only the Djinni card has the button; the others keep a read-only letter", async ({ dashboard }) => {
-      const acme = dashboard.card(JOBS.acme.title);
-      await acme.openCoverLetter();
-      await expect(acme.copyButton).toBeVisible();
-      await expect(acme.applyButton).toHaveCount(0);
-      await expect(acme.coverLetter).toHaveCount(0);
+    test("a board with no Apply at all keeps a read-only letter", async ({ dashboard }) => {
+      const qa = dashboard.card(JOBS.initech.title);
+      await qa.openCoverLetter();
+      await expect(qa.copyButton).toBeVisible();
+      await expect(qa.applyButton).toHaveCount(0);
+      await expect(qa.openApplyButton).toHaveCount(0);
+      await expect(qa.coverLetter).toHaveCount(0);
     });
   });
 
@@ -152,6 +153,124 @@ test.describe("Apply button", () => {
       await expect(acme.noteBox).toHaveValue("Written offline");
       await dashboard.reload();
       await expect.poll(() => server.readState()[JOBS.acme.url]?.note).toBe("Written offline");
+    });
+  });
+
+  // DOU's rules forbid tools that reply automatically, and its form records
+  // whether a person typed. So the tool sends nothing there: the button puts
+  // the letter on the clipboard and opens DOU's own form for the owner.
+  test.describe("a DOU card", () => {
+    test.use({ applyFake: { outcome: "applied" }, permissions: ["clipboard-read", "clipboard-write"] });
+    test.describe.configure({ mode: "default" });   // the system clipboard, as in copy-letter.spec
+
+    // window.open, recorded instead of followed: the fixture's vacancy urls lead nowhere.
+    const recordOpens = (page) => page.evaluate(() => { window.__opened = []; window.open = (url, target) => { window.__opened.push([String(url), target]); return {}; }; });
+    const opened = (page) => page.evaluate(() => window.__opened);
+
+    test("copies the letter as edited, opens the vacancy at DOU's reply form and sends nothing", async ({ dashboard, page, server }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await expect(acme.applyButton).toHaveCount(0);
+      await acme.rewriteLetter("Вітаю!\n\nEdited for DOU.");
+      await recordOpens(page);
+
+      await acme.openApplyForm();
+
+      await expect(acme.applyResult).toHaveText("Letter copied — paste it into the form, attach your resume and press Send");
+      expect(await dashboard.clipboardText()).toBe("Вітаю!\n\nEdited for DOU.");
+      expect(await opened(page)).toEqual([[JOBS.acme.url + "#apply", "_blank"]]);
+      expect(server.applyCalls).toHaveLength(0);
+      expect(server.readState()[JOBS.acme.url]?.status).not.toBe("applied");
+    });
+
+    test("Mark applied moves the card under the Applied tab and removes both buttons", async ({ dashboard, page, server }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await recordOpens(page);
+      await acme.openApplyForm();
+
+      await acme.markApplied();
+
+      await expect(acme.heading).toHaveText(/, applied$/);
+      await expect.poll(() => server.readState()[JOBS.acme.url]?.status).toBe("applied");
+      await expect(acme.openApplyButton).toBeHidden();
+      await expect(acme.markAppliedButton).toBeHidden();
+      expect(server.applyCalls).toHaveLength(0);
+    });
+
+    test("an empty letter opens nothing", async ({ dashboard, page }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await acme.rewriteLetter("   ");
+      await recordOpens(page);
+      await acme.openApplyForm();
+      await expect(acme.applyResult).toHaveText("Letter is empty");
+      expect(await opened(page)).toEqual([]);
+    });
+
+    test("a blocked pop-up says so: the letter is copied, the form is not open", async ({ dashboard, page }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await page.evaluate(() => { window.open = () => null; });
+      await acme.openApplyForm();
+      await expect(acme.applyResult).toHaveText("Letter copied — the browser blocked the new tab: use Open job ↗");
+      expect(await dashboard.clipboardText()).toBe(JOBS.acme.cover.replaceAll("\u200b", ""));
+    });
+
+    // Review 2026-12-18 #1: two clicks must not open two tabs.
+    test("a double click opens one tab", async ({ dashboard, page }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await recordOpens(page);
+      await acme.openApplyButton.dblclick();
+      await expect(acme.applyResult).toHaveText(/^Letter copied — paste/);
+      expect(await opened(page)).toHaveLength(1);
+      await expect(acme.openApplyButton).toBeEnabled();
+    });
+
+    test("the form hash replaces the url's own hash and keeps its query", async ({ dashboard, page }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await recordOpens(page);
+      await acme.root.evaluate((el) => { el.dataset.url = "https://jobs.example.test/v/1/?from=rss#reviews"; });
+      await acme.openApplyForm();
+      await expect(acme.applyResult).toHaveText(/^Letter copied — paste/);
+      expect(await opened(page)).toEqual([["https://jobs.example.test/v/1/?from=rss#apply", "_blank"]]);
+    });
+
+    // Review 2026-12-18 #2: a url the page cannot parse must not leave the click silent.
+    test("an unparsable vacancy link says so and opens nothing", async ({ dashboard, page }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await recordOpens(page);
+      await acme.root.evaluate((el) => { el.dataset.url = "https://"; });
+      await acme.openApplyForm();
+      await expect(acme.applyResult).toHaveText("Bad vacancy link — use Open job ↗ and Copy letter");
+      expect(await opened(page)).toEqual([]);
+    });
+
+    test("a closed DOU card has neither button", async ({ dashboard }) => {
+      await dashboard.toggleNewTab();
+      await dashboard.toggleViewedTab();   // both off: the closed card shows
+      const closed = dashboard.card(JOBS.umbrella.title);
+      await closed.openCoverLetter();
+      await expect(closed.copyButton).toBeVisible();
+      await expect(closed.openApplyButton).toBeHidden();
+      await expect(closed.markAppliedButton).toBeHidden();
+    });
+  });
+
+  test.describe("a DOU card without a clipboard", () => {
+    test("still opens the form and says the letter was not copied", async ({ dashboard, page }) => {
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openCoverLetter();
+      await page.evaluate(() => {
+        window.__opened = []; window.open = (url) => { window.__opened.push(String(url)); return {}; };
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) }, configurable: true });
+      });
+      await acme.openApplyForm();
+      await expect(acme.applyResult).toHaveText("Form opened — the letter was not copied: use Copy letter");
+      expect(await page.evaluate(() => window.__opened)).toEqual([JOBS.acme.url + "#apply"]);
     });
   });
 });

@@ -140,7 +140,7 @@ test("buildReport counts the applications the Apply button sent inside the windo
     { at: "garbage", event: "applied" },
   ];
   const r = buildReport({ now, days: 7, packages: [], logText: "", health: {}, applyLog });
-  assert.match(r.text, /^Applications sent: 2 \(1 unconfirmed\)$/m);
-  assert.doesNotMatch(buildReport({ now, days: 7, packages: [], logText: "", health: {} }).text, /Applications sent/);
-  assert.doesNotMatch(buildReport({ now, days: 7, packages: [], logText: "", health: {}, applyLog: [{ at: "2026-09-05T10:00:00Z", event: "questions" }] }).text, /Applications sent/);
+  assert.match(r.text, /^Sent by the Apply button: 2 \(1 unconfirmed\)$/m);
+  assert.doesNotMatch(buildReport({ now, days: 7, packages: [], logText: "", health: {} }).text, /Apply button/);
+  assert.doesNotMatch(buildReport({ now, days: 7, packages: [], logText: "", health: {}, applyLog: [{ at: "2026-09-05T10:00:00Z", event: "questions" }] }).text, /Apply button/);
 });

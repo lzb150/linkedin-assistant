@@ -1,6 +1,8 @@
 # Apply button for Djinni and DOU — design
 
-Date: 2026-12-18. Status: approved by the owner 2026-12-18.
+Date: 2026-12-18. Status: approved by the owner 2026-12-18. Amended the same
+day for DOU: the tool sends on Djinni only; a DOU card opens DOU's own form
+(see "DOU (second phase)"). Where the text below says "Djinni and DOU", read it so.
 
 ## Intent
 
@@ -119,14 +121,26 @@ fixed on the first real send (expected: the apply form is replaced by the
 thread / "you applied" state); until fixed in code the adapter must answer
 `unverified`, not `applied`.
 
-### DOU adapter (second phase)
+### DOU (second phase): no adapter, by the owner's decision of 2026-12-18
 
-Blocked on the owner running `node login.mjs dou` once (new `dou` entry in
-`login.mjs`, profile `.dou-profile`). Then: read the live reply form without
-submitting, record its fields in this doc, build the adapter to the same rules
-(exact-shape check, resume PDF from the package's `resume:` path if the form
-takes a file). External and closed vacancies are detected from the public page
-at click time.
+Read on live pages in a logged-in session, nothing submitted:
+
+- The reply form is `form#replied-id` (multipart: `csrfmiddlewaretoken`, `rt`,
+  `rs`, `descr`, `user_cv`), revealed by `a#reply-btn-id`; the page opens it by
+  itself on the hash `#apply`. A resume file, or a link in the letter, is required.
+- DOU's [rules](https://dou.ua/applications-rules/): "Не використовуйте
+  інструменти для автоматичних відгуків на вакансії"; breaking them "може
+  спричинити блокування вашого профілю".
+- The form measures it: its script writes `k` into the hidden `rs` field on a
+  trusted keyboard/paste event and `c` on a trusted click of Send. A form
+  filled by a script carries no `k`.
+
+An adapter was built and dry-run on live pages, then dropped: sending through it
+would break the rules and put the owner's profile at risk, and typing "like a
+person" to hide it from DOU's check was never an option. What ships instead:
+**Apply on DOU** copies the card's letter and opens the vacancy at `#apply` in
+the owner's own browser; the owner pastes, attaches the resume and sends, then
+presses **Mark applied**. No DOU login for the tool, no `.dou-profile`.
 
 ### Status model
 
@@ -137,8 +151,7 @@ report counts applications *(builder's call)*.
 
 ### Docs
 
-The "never sends" promise changes to "sends only on your click, Djinni and DOU
-only": README badge and Key principles, `docs/dashboard.md`,
+The "never sends" promise changes to "sends only on your click, Djinni only": README badge and Key principles, `docs/dashboard.md`,
 `docs/project-layout.md`, `docs/setup.md` (DOU login), and the `.uk.md` mirrors.
 
 ### Tests
@@ -151,7 +164,7 @@ one e2e for the button states. No test ever touches a real board.
 ## Delivery
 
 Two PRs: (1) server route, Djinni adapter, button, Applied status, docs;
-(2) DOU login + adapter. First real Djinni send is done by the owner's click
+(2) DOU: the open-form button (see above). First real Djinni send is done by the owner's click
 on a vacancy he actually wants, with the builder watching the log.
 
 ## Left to the builder

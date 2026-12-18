@@ -96,5 +96,6 @@ test("visitedUpTo: the newest package on the page, never now, never backwards", 
 test("applied: a borderline card that was applied to answers to the Applied tab", () => {
   assert.equal(core.tabOf({ tier: "borderline", status: "applied" }), "applied");
   assert.deepEqual(core.APPLY_SOURCES, ["djinni"]);
+  assert.deepEqual(core.APPLY_OPEN_HASH, { dou: "#apply" }, "DOU forbids automated replies: its card only opens the form");
   assert.equal(core.MESSAGE_MAX, 4000);
 });

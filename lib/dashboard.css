@@ -200,8 +200,9 @@ pre { white-space: pre-wrap; background: var(--card-muted); border: 1px solid va
 pre::before { content: "// cover_note." attr(lang); content: "// cover_note." attr(lang) / ""; display: block; margin-bottom: 8px; font: 11px var(--font-mono); letter-spacing: .08em; color: var(--muted); }
 .copy { background: transparent; color: var(--accent); border: 1px solid var(--accent); padding: 7px 12px; font: 600 11.5px/1 var(--font-mono); letter-spacing: .09em; text-transform: uppercase; cursor: pointer; }
 .copy:hover { background: var(--accent); color: var(--accent-ink); }
-.apply-send { margin-left: 8px; background: var(--accent); color: var(--accent-ink); }
-.apply-send:hover { filter: brightness(1.1); }
+.apply-send, .apply-open { margin-left: 8px; background: var(--accent); color: var(--accent-ink); }
+.apply-done { margin-left: 8px; }
+.apply-send:hover, .apply-open:hover { filter: brightness(1.1); }
 .apply-send:disabled { opacity: .6; cursor: progress; }
 .apply-result { display: block; margin: 10px 0 4px; font: 700 14px var(--font-mono); letter-spacing: .04em; color: var(--text); }
 .apply-result:empty { display: none; }
