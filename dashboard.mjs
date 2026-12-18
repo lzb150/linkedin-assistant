@@ -60,7 +60,7 @@ ${css}</style></head>
 <body>
 <header>
   <h1><span class="glitch" data-text="Matching jobs">Matching jobs</span> <span class="count"><span aria-hidden="true">// </span>${items.length}</span></h1>
-  <div class="meta" aria-live="polite">Updated: ${new Date().toLocaleString("en-US")} · sorted by relevance · nothing is sent automatically</div>
+  <div class="meta" aria-live="polite">Updated: ${new Date().toLocaleString("en-US")} · sorted by relevance · nothing is sent without your click</div>
   <div class="toolbar">
     <div class="filter-seg" role="group" aria-label="Filter by status">
       <button data-filter="new" class="active" aria-pressed="true" onclick="setFilter('new')">New <span class="cnt" id="cnt-new">0</span></button>

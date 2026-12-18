@@ -21,6 +21,7 @@ test("archives the state files, packages and plists, skips what is missing, rota
   mkdirSync(join(root, "applications"));
   writeFileSync(join(root, "applications", "a.md"), "# a");
   writeFileSync(join(root, "job-state.json"), "{}");
+  writeFileSync(join(root, "apply-log.jsonl"), "{}\n");
   writeFileSync(join(root, "com.me.closed-check.plist"), "<plist/>");
   writeFileSync(join(root, "com.example.x.plist.example"), "not a live plist");
   mkdirSync(dest, { recursive: true });
@@ -34,6 +35,7 @@ test("archives the state files, packages and plists, skips what is missing, rota
   assert.ok(existsSync(archive), "archive written");
   const listed = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" }).split("\n").filter(Boolean).map((p) => p.replace(/\/$/, ""));
   assert.ok(listed.includes("applications/a.md"), listed.join(","));
+  assert.ok(listed.includes("apply-log.jsonl"), "the record of what was sent is kept");
   assert.ok(listed.includes("job-state.json"));
   assert.ok(listed.includes("com.me.closed-check.plist"), "live plists go in");
   assert.ok(!listed.some((p) => p.endsWith(".example")), "templates are in git already");

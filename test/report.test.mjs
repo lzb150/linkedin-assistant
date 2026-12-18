@@ -129,3 +129,18 @@ test("countRunStats counts a second LLM failure (the keyword-only package line) 
   ].join("\n");
   assert.equal(countRunStats(text).failed, 2);
 });
+
+test("buildReport counts the applications the Apply button sent inside the window, and says nothing when there were none", () => {
+  const applyLog = [
+    { at: "2026-09-05T10:00:00Z", event: "started" },
+    { at: "2026-09-05T10:00:20Z", event: "applied" },
+    { at: "2026-09-06T10:00:20Z", event: "applied" },
+    { at: "2026-09-06T11:00:00Z", event: "unverified" },
+    { at: "2026-08-01T10:00:00Z", event: "applied" },   // before the window
+    { at: "garbage", event: "applied" },
+  ];
+  const r = buildReport({ now, days: 7, packages: [], logText: "", health: {}, applyLog });
+  assert.match(r.text, /^Applications sent: 2 \(1 unconfirmed\)$/m);
+  assert.doesNotMatch(buildReport({ now, days: 7, packages: [], logText: "", health: {} }).text, /Applications sent/);
+  assert.doesNotMatch(buildReport({ now, days: 7, packages: [], logText: "", health: {}, applyLog: [{ at: "2026-09-05T10:00:00Z", event: "questions" }] }).text, /Applications sent/);
+});

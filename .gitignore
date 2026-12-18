@@ -60,6 +60,9 @@ job-state.json
 job-state.*.bak
 closed-check-state.json
 
+# What the dashboard's Apply button sent, and when (lib/apply.mjs; archived by backup.mjs)
+apply-log.jsonl
+
 # Browser-profile / run locks (lib/run-lock.mjs acquireProfileLock: `<name>.lock/` dirs)
 .browser-profile.lock/
 .djinni-profile.lock/

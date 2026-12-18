@@ -7,7 +7,7 @@
 Sweeps the boards for *new* vacancies (gigs, in Night City terms), scores them
 against your resume, and writes an
 **application package** (cover letter in the job's language + resume path) for
-each strong match into `applications/`. **It never submits anything.**
+each strong match into `applications/`. **It never submits anything** (a Djinni application goes out only when you press [Apply](dashboard.md#apply-button) on its card).
 
 ```bash
 node jobs.mjs              # all sources (per jobs.config.json)
