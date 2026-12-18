@@ -106,8 +106,19 @@ the last change.
 Every attempt is appended to `apply-log.jsonl` (time, url, outcome; never the
 letter) and the weekly report counts the week's applications. To watch it work
 without sending, start the server with `APPLY_DRY_RUN=1`: the letter is filled
-in and the submit button is not pressed. DOU, LinkedIn, Himalayas and Telegram
-cards have no Apply button; **Copy letter** is the way there.
+in and the submit button is not pressed.
+
+A DOU card has **Apply on DOU** instead, and it sends nothing. DOU's
+[rules](https://dou.ua/applications-rules/) forbid tools that reply
+automatically (a profile can be blocked for it), and its reply form records
+whether a person typed into it. So the button copies the letter as it stands on
+the card and opens the vacancy in a new tab with DOU's reply form already open:
+paste the letter, attach your resume, press Send. Back on the card, **Mark
+applied** moves it under the Applied tab. A vacancy that applies on the
+company's site shows DOU's link there instead of the form.
+
+LinkedIn, Himalayas and Telegram cards have neither button; **Copy letter** is
+the way there.
 
 ![Card expanded in the Night City skin — cover letter, private note](card.png)
 

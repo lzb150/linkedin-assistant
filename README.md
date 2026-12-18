@@ -59,7 +59,8 @@ application package: tailored cover letter, link and resume path.
 (light and dark themes), sorted by relevance, with New/Viewed tabs, private
 notes, search and a source filter. Vacancies the board closes are marked Closed
 by a daily check. A Djinni card has an **Apply** button: edit the letter, press
-it, and the application goes through Djinni's own form.
+it, and the application goes through Djinni's own form. A DOU card has **Apply
+on DOU**: it copies the letter and opens DOU's reply form for you to send.
 
 **`04` Runs on its own** — launchd agents check the inboxes and DOU/Djinni/Himalayas/Telegram
 hourly and LinkedIn every 3 hours. A run posts one macOS banner, and only when

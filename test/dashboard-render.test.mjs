@@ -180,13 +180,19 @@ test("renderCard: only a live card of a board with an adapter gets the Apply but
   const djinni = card({ source: "djinni", url: "https://djinni.co/jobs/1-x/" });
   assert.match(djinni, /<pre id="cover0" lang="en" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Cover letter — SDET at Globex">Hello<\/pre>/);
   assert.match(djinni, /Copy letter.*<button class="copy apply-send" onclick="applyJob\(this\.closest\('\.card'\), this\)"><span class="apply-label">Apply<\/span><span class="sr-only"> — SDET at Globex<\/span><\/button><span class="apply-result" aria-live="polite"><\/span>/s);
+  // DOU: the letter is editable too, but the button only opens DOU's own form.
+  const dou = card({ source: "dou", url: "https://jobs.dou.ua/companies/a/vacancies/1/" });
+  assert.match(dou, /<pre id="cover0" lang="en" contenteditable="plaintext-only" role="textbox"/);
+  assert.match(dou, /<button class="copy apply-open" onclick="openApply\(this\.closest\('\.card'\), this\)">Apply on DOU<span class="sr-only"> — SDET at Globex<\/span><\/button><button class="copy apply-done" onclick="setStatus\(this\.closest\('\.card'\),'applied'\)">Mark applied<span class="sr-only"> — SDET at Globex<\/span><\/button><span class="apply-result" aria-live="polite"><\/span>/);
+  assert.doesNotMatch(dou, /apply-send|applyJob/, "nothing on a DOU card sends");
+  assert.doesNotMatch(djinni, /apply-open|apply-done|openApply/);
+  assert.doesNotMatch(card({ source: "dou", url: "javascript:alert(1)" }), /apply-open|contenteditable/);
   for (const fm of [
-    { source: "dou", url: "https://jobs.dou.ua/companies/a/vacancies/1/" },
     { source: "linkedin", url: "https://www.linkedin.com/jobs/view/1/" },
     { source: "himalayas", url: "https://himalayas.app/jobs/1" },
     { source: "djinni", url: "javascript:alert(1)" },
   ]) {
     const html = card(fm);
-    assert.doesNotMatch(html, /apply-send|contenteditable|applyJob/, `${fm.source} ${fm.url}`);
+    assert.doesNotMatch(html, /apply-send|apply-open|contenteditable|applyJob|openApply/, `${fm.source} ${fm.url}`);
   }
 });

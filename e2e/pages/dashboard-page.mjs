@@ -30,6 +30,8 @@ export class JobCard {
     this.coverText = root.locator("pre");
     this.applyButton = root.getByRole("button", { name: /^(Apply|Sending…) — / });
     this.applyResult = root.locator(".apply-result");
+    this.openApplyButton = root.getByRole("button", { name: /^Apply on DOU — / });
+    this.markAppliedButton = root.getByRole("button", { name: /^Mark applied — / });
     this.noteToggle = root.getByText(/^Note\b/);
     this.noteBox = root.getByRole("textbox", { name: /^Private note — / });
     this.noteIndicator = root.getByText("has note");
@@ -44,6 +46,8 @@ export class JobCard {
   async revealCoverLetterByFind() { await this.coverLetterToggle.evaluate((s) => { s.parentElement.open = true; }); }
   async copyLetter() { await this.copyButton.click(); }
   async apply() { await this.applyButton.click(); }
+  async openApplyForm() { await this.openApplyButton.click(); }
+  async markApplied() { await this.markAppliedButton.click(); }
   async rewriteLetter(text) { await this.coverLetter.fill(text); }
   async openNote() { await this.noteToggle.click(); }
 
