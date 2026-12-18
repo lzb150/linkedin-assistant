@@ -25,6 +25,11 @@ export class JobCard {
     this.coverLetterToggle = root.getByText(/^Cover letter\b/);
     this.copyButton = root.getByRole("button", { name: /^Copy letter/ });
     this.copyStatus = root.getByRole("status");
+    this.coverLetter = root.getByRole("textbox", { name: /^Cover letter — / });
+    // The letter of a card whose board has no Apply: plain text, not a field.
+    this.coverText = root.locator("pre");
+    this.applyButton = root.getByRole("button", { name: /^(Apply|Sending…) — / });
+    this.applyResult = root.locator(".apply-result");
     this.noteToggle = root.getByText(/^Note\b/);
     this.noteBox = root.getByRole("textbox", { name: /^Private note — / });
     this.noteIndicator = root.getByText("has note");
@@ -38,6 +43,8 @@ export class JobCard {
   // opens it (and fires toggle) with no click on the summary.
   async revealCoverLetterByFind() { await this.coverLetterToggle.evaluate((s) => { s.parentElement.open = true; }); }
   async copyLetter() { await this.copyButton.click(); }
+  async apply() { await this.applyButton.click(); }
+  async rewriteLetter(text) { await this.coverLetter.fill(text); }
   async openNote() { await this.noteToggle.click(); }
 
   // Opens the posting in a new tab (target=_blank) → the popup page.

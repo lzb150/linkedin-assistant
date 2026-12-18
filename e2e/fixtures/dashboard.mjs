@@ -18,10 +18,13 @@ export const test = base.extend({
   // job-state.json the server starts with.
   seedState: [DEFAULT_STATE, { option: true }],
 
-  server: async ({ dataset, seedState }, use) => {
+  // { outcome, delayMs } → POST /apply answers with it (see startServer); null → no /apply.
+  applyFake: [null, { option: true }],
+
+  server: async ({ dataset, seedState, applyFake }, use) => {
     const builds = JSON.parse(process.env[BUILDS_ENV] || "null");
     if (!builds?.[dataset]) throw new Error(`no "${dataset}" dashboard build: run the suite via playwright.config.mjs (its globalSetup builds them)`);
-    const server = await startServer({ indexPath: builds[dataset], state: seedState });
+    const server = await startServer({ indexPath: builds[dataset], state: seedState, apply: applyFake });
     await use(server);
     await server.remove();
   },

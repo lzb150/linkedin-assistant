@@ -200,6 +200,11 @@ pre { white-space: pre-wrap; background: var(--card-muted); border: 1px solid va
 pre::before { content: "// cover_note." attr(lang); content: "// cover_note." attr(lang) / ""; display: block; margin-bottom: 8px; font: 11px var(--font-mono); letter-spacing: .08em; color: var(--muted); }
 .copy { background: transparent; color: var(--accent); border: 1px solid var(--accent); padding: 7px 12px; font: 600 11.5px/1 var(--font-mono); letter-spacing: .09em; text-transform: uppercase; cursor: pointer; }
 .copy:hover { background: var(--accent); color: var(--accent-ink); }
+.apply-send { margin-left: 8px; background: var(--accent); color: var(--accent-ink); }
+.apply-send:hover { filter: brightness(1.1); }
+.apply-send:disabled { opacity: .6; cursor: progress; }
+.apply-result { font: 600 12px var(--font-mono); letter-spacing: .04em; margin-left: 10px; color: var(--text); }
+pre[contenteditable]:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .resume { font: 12px var(--font-mono); color: var(--muted); margin-left: 12px; overflow-wrap: anywhere; }   /* one unbreakable path token overran 320 px */
 .alt-row { font: 12px var(--font-mono); color: var(--muted); margin: 6px 0 4px; }
 .alt { color: var(--accent); margin-left: 6px; }   /* underlined: colour alone (1.2:1 vs the muted row) is not a link cue */
