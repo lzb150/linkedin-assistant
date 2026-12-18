@@ -213,6 +213,8 @@ pre::before { content: "// cover_note." attr(lang); content: "// cover_note." at
 .card.closed::before, .card.closed::after { display: none; }
 .card.closed .titles h2 { color: var(--muted); }
 .card.closed .titles h2::after { content: " // closed"; content: " // closed" / ""; font: 600 12px var(--font-mono); letter-spacing: .1em; color: var(--hot); }
+.card.applied { background: var(--card-muted); border-left: 3px solid var(--ok, #05c46b); }
+.card.applied .titles h2::after { content: " // applied"; content: " // applied" / ""; font: 600 12px var(--font-mono); letter-spacing: .1em; color: var(--ok, #05c46b); }
 /* Focus: accent ring on the card and header surfaces (≥ 5.7:1 light, ≥ 13:1
    dark); on a fill the ring takes that fill's own text colour so it never
    disappears into it. */

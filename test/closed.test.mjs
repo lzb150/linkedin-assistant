@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isClosed, selectCandidates, selectReprobes, planArchive, onBoardHost } from "../lib/closed.mjs";
+import { isClosed, selectCandidates, selectReprobes, planArchive, onBoardHost, mayClose } from "../lib/closed.mjs";
 
 test("onBoardHost: only the board's own host (or a subdomain) is probed", () => {
   assert.equal(onBoardHost("dou", "https://jobs.dou.ua/companies/x/vacancies/1/"), true);
@@ -150,4 +150,13 @@ test("selectReprobes: a second look that got no answer waits a day, like any una
   assert.deepEqual(selectReprobes(base), [{ url, source: "linkedin", reprobe: true }], "closed on a 404 two days ago: due");
   assert.deepEqual(selectReprobes({ ...base, tried: { [url]: "2026-11-11T09:00:00Z" } }), [], "unanswered three hours ago: not yet");
   assert.equal(selectReprobes({ ...base, tried: { [url]: "2026-11-10T09:00:00Z" } }).length, 1, "unanswered more than a day ago: asked again");
+});
+
+test("applied: closed-check never closes an Applied card, and it is archived after appliedDays", () => {
+  const U = "https://djinni.co/jobs/1-x/";
+  assert.equal(mayClose({ [U]: { status: "applied" } }, U), false);
+  const packages = [{ file: "old.md", url: U }, { file: "recent.md", url: "https://djinni.co/jobs/2-y/" }];
+  const stateMap = { [U]: { status: "applied", updatedAt: daysAgo(91) }, "https://djinni.co/jobs/2-y/": { status: "applied", updatedAt: daysAgo(89) } };
+  assert.deepEqual(planArchive({ packages, stateMap, now }), ["old.md"]);
+  assert.deepEqual(planArchive({ packages, stateMap, now, appliedDays: 30 }), ["old.md", "recent.md"]);
 });

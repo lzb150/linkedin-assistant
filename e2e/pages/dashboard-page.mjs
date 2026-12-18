@@ -67,6 +67,7 @@ export class DashboardPage {
     this.statusTabs = page.getByRole("group", { name: "Filter by status" });
     this.newTab = this.statusTabs.getByRole("button", { name: /^New\b/ });
     this.viewedTab = this.statusTabs.getByRole("button", { name: /^Viewed\b/ });
+    this.appliedTab = this.statusTabs.getByRole("button", { name: /^Applied\b/ });
     this.sourceChips = page.getByRole("group", { name: "Source" });
     this.search = page.getByRole("searchbox", { name: "Search title, company or skills" });
     this.themeToggle = page.getByRole("button", { name: "Dark theme" });
@@ -110,6 +111,7 @@ export class DashboardPage {
 
   async toggleNewTab() { await this.newTab.click(); }
   async toggleViewedTab() { await this.viewedTab.click(); }
+  async toggleAppliedTab() { await this.appliedTab.click(); }
   async toggleSource(label) { await this.sourceChip(label).click(); }
   async searchFor(text) { await this.search.fill(text); }
   async toggleTheme() { await this.themeToggle.click(); }
