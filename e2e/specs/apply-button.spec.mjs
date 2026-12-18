@@ -131,4 +131,27 @@ test.describe("Apply button", () => {
       expect(await dashboard.clipboardText()).toBe("Edited.");
     });
   });
+
+  // Review 2026-12-18 #4: the answer to an Apply must not replace edits the page has not pushed yet.
+  test.describe("while offline edits are waiting", () => {
+    test.use({ applyFake: { outcome: "closed" } });
+
+    test("a note written offline on another card survives an Apply answer", async ({ dashboard, server }) => {
+      await server.stop();
+      const acme = dashboard.card(JOBS.acme.title);
+      await acme.openNote();
+      await acme.writeNote("Written offline");
+      await expect(dashboard.offlineBadge).toBeVisible();
+      await server.restart();
+
+      const sdet = dashboard.card(JOBS.globex.title);
+      await sdet.openCoverLetter();
+      await sdet.apply();
+      await expect(sdet.applyResult).toHaveText("Vacancy is closed");
+
+      await expect(acme.noteBox).toHaveValue("Written offline");
+      await dashboard.reload();
+      await expect.poll(() => server.readState()[JOBS.acme.url]?.note).toBe("Written offline");
+    });
+  });
 });

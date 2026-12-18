@@ -92,8 +92,14 @@ the CV Djinni already has selected, submits it, and tells the card what happened
 
 Nothing is ever sent without that click: not on a schedule, not by score. A form
 that differs from the known one in any way (employer questions, no CV chosen,
-changed markup) is left alone. An Applied card has no Apply button, and a second
-click while a send is under way does not send again. Applied cards sit under
+changed markup, a field the tool has not seen) is left alone. An Applied card has
+no Apply button, and a second click while a send is under way does not send
+again. After **Sent? Check the site** (or a server restart in the middle of a
+send) the tool no longer knows whether Djinni has the application, so every
+later click on that card only *looks* at the vacancy page and never sends a
+second time: it turns the card Applied once Djinni shows the application, and
+repeats "Sent? Check the site" until then. If you checked and Djinni has
+nothing, delete that vacancy's lines from `apply-log.jsonl` to send again. Applied cards sit under
 their own **Applied** header tab (off by default) and are archived 90 days after
 the last change.
 

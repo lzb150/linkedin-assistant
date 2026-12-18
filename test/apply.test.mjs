@@ -185,3 +185,59 @@ test("apply: APPLY_DRY_RUN=1 reaches the adapter as dryRun", async (t) => {
   const s = setup(t, { env: { APPLY_DRY_RUN: "1" }, run: (page, o) => (o.dryRun ? "dry-run" : "applied") });
   assert.equal((await s.apply({ url: U, message: "Hi" })).body.outcome, "dry-run");
 });
+
+// Review 2026-12-18 #1: a send nobody confirmed must not be followed by a second send.
+test("apply: after an unverified send the next click only checks the page, and so does every click after it", async (t) => {
+  const outcomes = ["unverified", "unverified", "already-applied"];
+  const s = setup(t, { run: () => outcomes.shift() });
+  assert.equal((await s.apply({ url: U, message: "Hi" })).body.outcome, "unverified");
+  assert.equal(s.calls[0].checkOnly, false);
+  assert.equal((await s.apply({ url: U, message: "Hi" })).body.outcome, "unverified");
+  assert.equal(s.calls[1].checkOnly, true, "the second click must not send");
+  const third = await s.apply({ url: U, message: "Hi" });
+  assert.equal(s.calls[2].checkOnly, true);
+  assert.equal(third.body.outcome, "already-applied");
+  assert.equal(JSON.parse(s.stateText())[U].status, "applied");
+  await s.apply({ url: U2, message: "Hi" });
+  assert.equal(s.calls[3].checkOnly, false, "another vacancy is not held back");
+});
+
+test("apply: a send the server never finished (a `started` line with no outcome) is only checked, not repeated", async (t) => {
+  const s = setup(t, { run: () => "unverified" });
+  writeFileSync(join(s.root, "apply-log.jsonl"), JSON.stringify({ at: "2026-12-18T10:00:00Z", url: U, source: "djinni", event: "started" }) + "\n{torn line\n");
+  await s.apply({ url: U, message: "Hi" });
+  assert.equal(s.calls[0].checkOnly, true);
+});
+
+test("apply: an attempt that sent nothing does not hold the next one back", async (t) => {
+  const outcomes = ["unrecognized", "questions", "busy", "dry-run", "applied"];
+  const s = setup(t, { run: () => outcomes.shift() });
+  for (let i = 0; i < 5; i++) await s.apply({ url: U, message: "Hi" });
+  assert.deepEqual(s.calls.map((c) => c.checkOnly), [false, false, false, false, false]);
+});
+
+test("apply: a check that fails or runs out of time still answers unverified, never `nothing sent`", async (t) => {
+  const s = setup(t, { run: (page, o) => { if (o.checkOnly) throw new Error("page crashed"); return "unverified"; } });
+  await s.apply({ url: U, message: "Hi" });
+  assert.equal((await s.apply({ url: U, message: "Hi" })).body.outcome, "unverified");
+  assert.equal((await s.apply({ url: U, message: "Hi" })).body.outcome, "unverified");
+  assert.equal(s.calls[2].checkOnly, true);
+});
+
+// Review #3: the adapter outlives the deadline; it must be told not to click any more.
+test("apply: past the deadline the adapter is told it was cancelled", async (t) => {
+  let options;
+  const s = setup(t, { run: (page, o) => { options = o; return new Promise(() => {}); }, deadlineMs: 30 });
+  const pending = s.apply({ url: U, message: "Hi" });
+  await tick(5);
+  assert.equal(options.cancelled(), false);
+  await pending;
+  assert.equal(options.cancelled(), true);
+});
+
+test("apply: a check that could not look (busy, logged out) leaves the send unconfirmed", async (t) => {
+  const outcomes = ["unverified", "logged-out", "unverified"];
+  const s = setup(t, { run: () => outcomes.shift() });
+  for (let i = 0; i < 3; i++) await s.apply({ url: U, message: "Hi" });
+  assert.deepEqual(s.calls.map((c) => c.checkOnly), [false, true, true]);
+});
