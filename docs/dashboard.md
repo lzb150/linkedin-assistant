@@ -53,12 +53,13 @@ services by label, so renaming only the file leaves every agent registered as
 `com.example.…` and this command fails.
 
 **Statuses** — the tool is a radar: it finds and prepares, you apply
-selectively on the job site, so the dashboard tracks only what it needs to stay
+selectively, so the dashboard tracks only what it needs to stay
 readable. A card is **New** until you open the job or expand its letter, which
 marks it **Viewed** automatically; **Closed** is set by the closed-vacancy check
 below and drops out of the New
-and Viewed views (deselect both tabs to see everything). That is the whole model —
-there is no applied/answered/interview pipeline (the few real applications live
+and Viewed views (deselect both tabs to see everything). **Applied** is set only by the [Apply button](#apply-button) when the board
+confirmed the application, and has its own tab. That is the whole model —
+there is no answered/interview pipeline (the conversations live
 in your mailbox, not here). You can attach private notes to any card; they are
 saved to disk via the state server. The header shows New / Viewed with live
 counts, both selected by default. A third **Borderline** tab appears only while
@@ -68,6 +69,45 @@ It is off by default; an unseen borderline card shows under that tab alone, with
 a dashed `borderline` tag. Mark it **Viewed** and it moves to the Viewed tab,
 tag and all, like any other card. A borderline package is archived 30 days after it was
 written — closed or not (the 14-day rule for closed cards does not apply to it).
+
+### Apply button
+
+A Djinni card has an **Apply** button next to **Copy letter**. The letter on
+such a card is editable: change it if you like (the edit stays on the page, the
+package file keeps the generated text), then press Apply. The state server opens
+the vacancy in your saved Djinni session (`.djinni-profile`, the one
+`node login.mjs djinni` made), puts the letter into Djinni's own apply form with
+the CV Djinni already has selected, submits it, and tells the card what happened:
+
+| Card says | Meaning | Card status |
+|-----------|---------|-------------|
+| Applied ✓ | Djinni confirmed the application | **Applied** |
+| Already applied | you had applied to this vacancy before | **Applied** |
+| Sent? Check the site | the form was submitted but no confirmation was seen | unchanged |
+| Employer questions — apply on the site | the form asks questions the letter does not answer | unchanged |
+| Vacancy is closed | Djinni no longer takes applications | **Closed** |
+| No apply form found — nothing sent | the page is not the form this tool knows | unchanged |
+| Session expired — run `node login.mjs djinni` | logged out of Djinni | unchanged |
+| Browser busy — try again in a minute | another run held the Djinni profile for over a minute | unchanged |
+
+Nothing is ever sent without that click: not on a schedule, not by score. A form
+that differs from the known one in any way (employer questions, no CV chosen,
+changed markup, a field the tool has not seen) is left alone. An Applied card has
+no Apply button, and a second click while a send is under way does not send
+again. After **Sent? Check the site** (or a server restart in the middle of a
+send) the tool no longer knows whether Djinni has the application, so every
+later click on that card only *looks* at the vacancy page and never sends a
+second time: it turns the card Applied once Djinni shows the application, and
+repeats "Sent? Check the site" until then. If you checked and Djinni has
+nothing, delete that vacancy's lines from `apply-log.jsonl` to send again. Applied cards sit under
+their own **Applied** header tab (off by default) and are archived 90 days after
+the last change.
+
+Every attempt is appended to `apply-log.jsonl` (time, url, outcome; never the
+letter) and the weekly report counts the week's applications. To watch it work
+without sending, start the server with `APPLY_DRY_RUN=1`: the letter is filled
+in and the submit button is not pressed. DOU, LinkedIn, Himalayas and Telegram
+cards have no Apply button; **Copy letter** is the way there.
 
 ![Card expanded in the Night City skin — cover letter, private note](card.png)
 

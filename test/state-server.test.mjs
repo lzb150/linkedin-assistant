@@ -187,3 +187,55 @@ test("GET / refuses a navigation started by another site (popup clearing NEW rib
   assert.equal((await fetch(`http://127.0.0.1:${port}/`, { headers: { "sec-fetch-site": "same-origin" } })).status, 200, "a reload");
   assert.equal((await fetch(`http://127.0.0.1:${port}/`)).status, 200, "no header: not a browser navigation");
 });
+
+// POST /apply sends a real application (lib/apply.mjs): only the dashboard's
+// own page may ask for one.
+const applyPost = (base, { site = "same-origin", type = "application/json", host, body = { url: "https://djinni.co/jobs/1-x/", message: "Hi" } } = {}) =>
+  fetch(`${base}/apply`, {
+    method: "POST",
+    headers: { ...(type ? { "content-type": type } : {}), ...(site ? { "sec-fetch-site": site } : {}), ...(host ? { host } : {}) },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+
+test("POST /apply hands a same-origin JSON request to the applier and returns its answer", async (t) => {
+  const calls = [];
+  const { base } = await startStateServer(t, { apply: async (body) => { calls.push(body); return { status: 200, body: { outcome: "applied", state: { _meta: {} } } }; } });
+  const r = await applyPost(base);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { outcome: "applied", state: { _meta: {} } });
+  assert.deepEqual(calls, [{ url: "https://djinni.co/jobs/1-x/", message: "Hi" }]);
+});
+
+test("POST /apply passes the applier's refusal through", async (t) => {
+  const { base } = await startStateServer(t, { apply: async () => ({ status: 400, body: { error: "the letter is empty" } }) });
+  const r = await applyPost(base);
+  assert.equal(r.status, 400);
+  assert.deepEqual(await r.json(), { error: "the letter is empty" });
+});
+
+test("POST /apply refuses anything but the dashboard's own page, and never calls the applier", async (t) => {
+  const calls = [];
+  const { base } = await startStateServer(t, { apply: async (b) => { calls.push(b); return { status: 200, body: {} }; } });
+  for (const site of [null, "none", "same-site", "cross-site"]) {
+    assert.equal((await applyPost(base, { site })).status, 403, `sec-fetch-site: ${site}`);
+  }
+  assert.equal((await applyPost(base, { type: "text/plain" })).status, 415);
+  assert.equal((await applyPost(base, { type: null })).status, 415);
+  assert.equal((await applyPost(base, { body: "{not json" })).status, 400);
+  assert.equal((await applyPost(base, { body: "[1]" })).status, 400);
+  assert.equal(calls.length, 0);
+});
+
+test("POST /apply: an applier that throws is a 500 and the server keeps answering", async (t) => {
+  const { base } = await startStateServer(t, { apply: async () => { throw new Error("state unreadable"); } });
+  t.mock.method(console, "error", () => {});
+  const r = await applyPost(base);
+  assert.equal(r.status, 500);
+  assert.equal(typeof (await r.json()).error, "string");
+  assert.equal((await fetch(`${base}/health`)).status, 200);
+});
+
+test("POST /apply is not served without an applier", async (t) => {
+  const { base } = await startStateServer(t);
+  assert.equal((await applyPost(base)).status, 404);
+});

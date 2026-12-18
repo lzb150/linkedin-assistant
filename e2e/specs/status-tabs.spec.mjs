@@ -60,3 +60,25 @@ test.describe("status tabs", () => {
     await expect(dashboard.cardTitles).toHaveText(cardsTitled("acme", "initech", "nowhere"));
   });
 });
+
+test.describe("applied tab", () => {
+  test.use({ seedState: { ...DEFAULT_STATE, [JOBS.globex.url]: { status: "applied" } } });
+
+  test("an applied card shows under the Applied tab alone and opening its letter leaves it Applied", async ({ dashboard }) => {
+    await expect(dashboard.appliedTab).toHaveAttribute("aria-pressed", "false");
+    await expect(dashboard.appliedTab).toHaveText("Applied 1");
+    await expect(dashboard.cardTitles).toHaveText(cardsTitled("acme", "initech", "nowhere"));
+
+    await dashboard.toggleNewTab();
+    await dashboard.toggleViewedTab();
+    await dashboard.toggleAppliedTab();
+    await expect(dashboard.cardTitles).toHaveText(cardsTitled("globex"));
+    const globex = dashboard.card(JOBS.globex.title);
+    await expect(globex.heading).toHaveText(/, applied$/);
+
+    await globex.openCoverLetter();
+    await dashboard.reload();
+    await expect(dashboard.appliedTab).toHaveText("Applied 1");
+    await expect(dashboard.viewedTab).toHaveText("Viewed 0");
+  });
+});

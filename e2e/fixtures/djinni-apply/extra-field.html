@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>SDET at Globex</title><nav><a href="/my/inbox/">Inbox</a> <a href="/logout">Log out</a></nav><h1>SDET at Globex</h1><button class="btn btn-primary js-inbox-toggle-reply-form" type="button" onclick="document.getElementById('apply_form').hidden=false">Apply for the job</button><form method="post" id="apply_form" class="mt-5 js-inbox-reply-form" hidden>
+<input type="hidden" name="apply" value="1"><input type="hidden" name="quiz_id" value="">
+<input type="text" name="expected_start_date"><textarea name="message" id="message"></textarea>
+<input type="checkbox" name="save_msg_template" id="save_msg_template"><input type="text" name="msg_template_name" id="msg_template_name">
+<select name="cv_file_upload_id"><option value="11">cv-a.pdf</option><option value="12" selected>cv-b.pdf</option></select>
+<input type="number" name="salary_changed">
+<button type="submit" name="job_apply" id="job_apply" class="btn btn-primary btn-lg">Send application</button>
+<input type="hidden" name="csrfmiddlewaretoken" value="tok"></form>

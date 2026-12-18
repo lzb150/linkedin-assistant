@@ -11,7 +11,7 @@
 ├── login.mjs          one-time login (LinkedIn by default, `djinni` argument)
 ├── djinni-check.mjs   Djinni inbox unread count → djinni-notify-state.json
 ├── dashboard.mjs      HTML dashboard generator
-├── state-server.mjs   local HTTP server (127.0.0.1:7777) for job-state persistence
+├── state-server.mjs   local HTTP server (127.0.0.1:7777): job-state persistence, the Apply button's sends
 ├── report.mjs         weekly digest (Monday launchd job, or run by hand)
 ├── status.mjs         one-screen health check (`npm run status`)
 ├── make-skills.mjs    generate skills.json from resume.txt (one-time setup)
@@ -26,6 +26,7 @@
 ├── skills.json        skill profile + weights
 ├── jobs.config.json   what and where to search
 ├── job-state.json     per-card state (status, notes, last-visit) — gitignored
+├── apply-log.jsonl    what the Apply button sent and when (no letter text) — gitignored
 ├── last-success.json  last clean finish per launchd job; the watchdog that alerts on a job that stopped — gitignored
 ├── drafts/            reply drafts
 ├── applications/      application packages + index.html
@@ -39,9 +40,9 @@
 | `login.mjs`           | One-time manual login (LinkedIn default, `node login.mjs djinni`); persists session. |
 | `check.mjs`           | Read unread → score → draft. Never sends.                 |
 | `djinni-check.mjs`    | Count unread Djinni inbox threads. Count-only, never opens threads. |
-| `jobs.mjs`            | Discover vacancies → application packages. Never submits. |
+| `jobs.mjs`            | Discover vacancies → application packages. Never submits (only the dashboard's Apply button does, on a click). |
 | `dashboard.mjs`       | Build the HTML dashboard (Viewed / Closed, notes, filters); inlines `lib/dashboard.css` and the client script. |
-| `state-server.mjs`    | Local HTTP server at 127.0.0.1:7777; persists job state to `job-state.json`. |
+| `state-server.mjs`    | Local HTTP server at 127.0.0.1:7777; persists job state to `job-state.json`; `POST /apply` sends the application a card's Apply button asks for. |
 | `report.mjs`          | Weekly digest: runs, packages per source, LLM verdicts, source yield. |
 | `status.mjs`          | `npm run status`: launchd agents, last clean finish per job, source counts, state server, queues, packages. Read-only; exit 1 on a ✗. |
 | `closed-check.mjs`    | Probe New/Viewed DOU, Djinni and LinkedIn urls; mark board-inactive vacancies Closed. |
@@ -55,6 +56,8 @@
 | `lib/dedup.mjs`       | Cross-source de-dup: identity key + collapse duplicates.  |
 | `lib/draft.mjs`       | Builds the reply-draft markdown.                          |
 | `lib/application.mjs` | Builds the application-package markdown.                  |
+| `lib/apply.mjs`       | The Apply button's send: request checks, no double send, profile wait, time bound, `apply-log.jsonl`. |
+| `lib/apply/djinni.mjs` | Djinni's apply form: submits only the known shape, reports everything else. |
 | `skills.json`         | Your skill profile + thresholds. Edit freely.             |
 | `resume.txt`          | Your full resume as plain text (scoring, LLM, letters).   |
 | `drafts/`             | Output — review and send these manually.                  |

@@ -174,3 +174,19 @@ test("a hand-edited CRLF package keeps its whole letter, and a rolled-over full 
   assert.equal(toItem({ fm: { posted: "2026-02-30T10:00:00Z" }, cover: "" }).posted, "");
   assert.equal(toItem({ fm: { posted: "2026-02-27T10:00:00Z" }, cover: "" }).posted, "2026-02-27T10:00:00.000Z");
 });
+
+test("renderCard: only a live card of a board with an adapter gets the Apply button and an editable letter", () => {
+  const card = (fm) => renderCard(toItem({ fm: { title: "SDET", company: "Globex", score: "30", cover_language: "en", ...fm }, cover: "Hello" }), 0);
+  const djinni = card({ source: "djinni", url: "https://djinni.co/jobs/1-x/" });
+  assert.match(djinni, /<pre id="cover0" lang="en" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Cover letter — SDET at Globex">Hello<\/pre>/);
+  assert.match(djinni, /Copy letter.*<button class="copy apply-send" onclick="applyJob\(this\.closest\('\.card'\), this\)"><span class="apply-label">Apply<\/span><span class="sr-only"> — SDET at Globex<\/span><\/button><span class="apply-result" aria-live="polite"><\/span>/s);
+  for (const fm of [
+    { source: "dou", url: "https://jobs.dou.ua/companies/a/vacancies/1/" },
+    { source: "linkedin", url: "https://www.linkedin.com/jobs/view/1/" },
+    { source: "himalayas", url: "https://himalayas.app/jobs/1" },
+    { source: "djinni", url: "javascript:alert(1)" },
+  ]) {
+    const html = card(fm);
+    assert.doesNotMatch(html, /apply-send|contenteditable|applyJob/, `${fm.source} ${fm.url}`);
+  }
+});

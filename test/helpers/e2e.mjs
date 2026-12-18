@@ -33,11 +33,11 @@ export function tmpDir(t, prefix = "t-") {
 // A state server on a random loopback port over a fresh temp dir, closed after
 // the test. statePath/indexPath point it at a prepared store (corrupt,
 // unwritable); by default index.html is a stub so GET / has a body.
-export async function startStateServer(t, { statePath, indexPath } = {}) {
+export async function startStateServer(t, { statePath, indexPath, apply } = {}) {
   const dir = tmpDir(t, "srv-");
   if (!indexPath) writeFileSync((indexPath = join(dir, "index.html")), "<html></html>");
   statePath ??= join(dir, "job-state.json");
-  const srv = createServer({ statePath, indexPath });
+  const srv = createServer({ statePath, indexPath, apply });
   t.after(() => new Promise((r) => srv.close(() => r())));
   const port = await new Promise((res) => srv.listen(0, "127.0.0.1", () => res(srv.address().port)));
   return { dir, srv, port, base: `http://127.0.0.1:${port}`, statePath, indexPath };

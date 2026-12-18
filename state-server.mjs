@@ -1,5 +1,6 @@
 // Tiny localhost-only state server for the jobs dashboard. Serves the generated
-// applications/index.html and a /state JSON API backed by job-state.json.
+// applications/index.html and a /state JSON API backed by job-state.json, and
+// sends the application a card's Apply button asks for (POST /apply).
 // Never bind anything but 127.0.0.1. Run:  node state-server.mjs
 import http from "node:http";
 import { readFileSync } from "node:fs";
@@ -7,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { readStore, writeStore, mergeEntry, validatePatch, normalizeMeta, MAX_URL_LENGTH } from "./lib/job-state.mjs";
 import { isHttpUrl } from "./lib/filters.mjs";
+import { createApplier } from "./lib/apply.mjs";
+import { applyDjinni } from "./lib/apply/djinni.mjs";
 
 const PORT = 7777;
 const HOST = "127.0.0.1";
@@ -36,20 +39,22 @@ function readBody(req) {
   });
 }
 
-export function createServer({ statePath, indexPath }) {
+// `apply`: the applier (lib/apply.mjs createApplier). Without one POST /apply is a 404.
+export function createServer({ statePath, indexPath, apply }) {
   // Any throw (corrupt state file, unwritable dir) → 500. Never let a failed
   // read turn into a truncating write, and never let it crash the server.
   return http.createServer(async (req, res) => {
-    try { await handle(req, res, { statePath, indexPath }); }
+    try { await handle(req, res, { statePath, indexPath, apply }); }
     catch (e) { console.error("state-server:", e?.message || e); send(res, 500, { error: "state unavailable" }); }
   });
 }
 
-// "<method> <exact url>" → handler(req, res, { statePath, indexPath }).
+// "<method> <exact url>" → handler(req, res, { statePath, indexPath, apply }).
 const ROUTES = new Map([
   ["GET /health", (req, res) => send(res, 200, { ok: true })],
   ["GET /state", (req, res, { statePath }) => send(res, 200, readStore(statePath))],
   ["POST /state", postState],
+  ["POST /apply", postApply],
   ["GET /", serveIndex],
   ["GET /index.html", serveIndex],
 ]);
@@ -67,14 +72,35 @@ async function handle(req, res, paths) {
   send(res, 404, { error: "not found" });
 }
 
-async function postState(req, res, { statePath }) {
+// The JSON object a POST carries, or null once the refusal has been sent.
+async function jsonBody(req, res) {
   // Require a JSON content-type: cross-origin JSON POSTs then need a CORS
   // preflight, which this server never approves.
   if (!/^application\/json/i.test(req.headers["content-type"] || "")) {
-    return send(res, 415, { error: "content-type must be application/json" });
+    send(res, 415, { error: "content-type must be application/json" });
+    return null;
   }
   const body = await readBody(req);
-  if (!body || typeof body !== "object") return send(res, 400, { error: "bad body" });
+  if (!body || typeof body !== "object" || Array.isArray(body)) { send(res, 400, { error: "bad body" }); return null; }
+  return body;
+}
+
+// An application cannot be taken back, so this route is stricter than
+// /state: the request must come from a script on the dashboard page itself.
+// A browser sets Sec-Fetch-Site and a page cannot forge it; "none" (typed
+// address, bookmark) and a missing header never accompany the page's fetch.
+async function postApply(req, res, { apply }) {
+  if (!apply) return send(res, 404, { error: "not found" });
+  if (req.headers["sec-fetch-site"] !== "same-origin") return send(res, 403, { error: "apply only from the dashboard page" });
+  const body = await jsonBody(req, res);
+  if (!body) return;
+  const answer = await apply(body);
+  return send(res, answer.status, answer.body);
+}
+
+async function postState(req, res, { statePath }) {
+  const body = await jsonBody(req, res);
+  if (!body) return;
   const { map, error } = applyUpdate(readStore(statePath), body);
   if (error) return send(res, 400, { error });
   return send(res, 200, writeStore(statePath, map));
@@ -116,6 +142,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = createServer({
     statePath: join(dir, "job-state.json"),
     indexPath: join(dir, "applications", "index.html"),
+    apply: createApplier({ root: dir, statePath: join(dir, "job-state.json"), adapters: { djinni: { profile: ".djinni-profile", run: applyDjinni } } }),
   });
   // EADDRINUSE used to exit(1): under launchd KeepAlive that meant a respawn
   // every ~10 s, each one logging a line, for as long as the port was held.

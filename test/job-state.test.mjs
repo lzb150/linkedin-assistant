@@ -44,6 +44,7 @@ test("mergeEntry keeps the entry when a note remains after clearing status", () 
 
 test("validatePatch rejects an unknown status and accepts a valid one", () => {
   assert.equal(validatePatch({ status: "offer" }), false);
+  assert.equal(validatePatch({ status: "applied" }), true);
   assert.equal(validatePatch({ status: "closed" }), true);
   assert.equal(validatePatch({ note: "ok" }), true);
   assert.equal(validatePatch({ appliedAt: "2026-06-15T10:00:00Z" }), true, "unknown patch keys are ignored, not rejected");
@@ -77,12 +78,13 @@ test("normalize keeps every stored status", () => {
   }
 });
 
-// Radar mode dropped applied/answered/interview; an old store may still hold
+// Radar mode dropped answered/interview ("applied" came back with the Apply button); an old store may still hold
 // them (or a newer build may add one). Keep the entry, read it as "new".
 test("normalize keeps an unknown (legacy/newer) status verbatim; validatePatch rejects it", () => {
-  const out = normalize({ [U]: { status: "applied", appliedAt: "2026-07-01T00:00:00Z" } });
-  assert.equal(out[U].status, "applied");
-  assert.equal(validatePatch({ status: "applied" }), false);
+  const out = normalize({ [U]: { status: "answered", appliedAt: "2026-07-01T00:00:00Z" } });
+  assert.equal(out[U].status, "answered");
+  assert.equal(out[U].appliedAt, "2026-07-01T00:00:00Z");
+  assert.equal(validatePatch({ status: "answered" }), false);
   assert.equal(validatePatch({ status: "ghosted" }), false);
 });
 

@@ -25,6 +25,11 @@ export class JobCard {
     this.coverLetterToggle = root.getByText(/^Cover letter\b/);
     this.copyButton = root.getByRole("button", { name: /^Copy letter/ });
     this.copyStatus = root.getByRole("status");
+    this.coverLetter = root.getByRole("textbox", { name: /^Cover letter — / });
+    // The letter of a card whose board has no Apply: plain text, not a field.
+    this.coverText = root.locator("pre");
+    this.applyButton = root.getByRole("button", { name: /^(Apply|Sending…) — / });
+    this.applyResult = root.locator(".apply-result");
     this.noteToggle = root.getByText(/^Note\b/);
     this.noteBox = root.getByRole("textbox", { name: /^Private note — / });
     this.noteIndicator = root.getByText("has note");
@@ -38,6 +43,8 @@ export class JobCard {
   // opens it (and fires toggle) with no click on the summary.
   async revealCoverLetterByFind() { await this.coverLetterToggle.evaluate((s) => { s.parentElement.open = true; }); }
   async copyLetter() { await this.copyButton.click(); }
+  async apply() { await this.applyButton.click(); }
+  async rewriteLetter(text) { await this.coverLetter.fill(text); }
   async openNote() { await this.noteToggle.click(); }
 
   // Opens the posting in a new tab (target=_blank) → the popup page.
@@ -67,6 +74,7 @@ export class DashboardPage {
     this.statusTabs = page.getByRole("group", { name: "Filter by status" });
     this.newTab = this.statusTabs.getByRole("button", { name: /^New\b/ });
     this.viewedTab = this.statusTabs.getByRole("button", { name: /^Viewed\b/ });
+    this.appliedTab = this.statusTabs.getByRole("button", { name: /^Applied\b/ });
     this.sourceChips = page.getByRole("group", { name: "Source" });
     this.search = page.getByRole("searchbox", { name: "Search title, company or skills" });
     this.themeToggle = page.getByRole("button", { name: "Dark theme" });
@@ -110,6 +118,7 @@ export class DashboardPage {
 
   async toggleNewTab() { await this.newTab.click(); }
   async toggleViewedTab() { await this.viewedTab.click(); }
+  async toggleAppliedTab() { await this.appliedTab.click(); }
   async toggleSource(label) { await this.sourceChip(label).click(); }
   async searchFor(text) { await this.search.fill(text); }
   async toggleTheme() { await this.themeToggle.click(); }

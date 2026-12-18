@@ -36,11 +36,18 @@ const logText = (existsSync(logsDir) ? readdirSync(logsDir) : [])
   .flatMap((f) => { try { return /^jobs_(dou_|full_)?\d{8}\.log$/.test(f) && statSync(join(logsDir, f)).mtimeMs >= since ? [readFileSync(join(logsDir, f), "utf8")] : []; } catch { return []; } })
   .join("\n");
 
+// One JSON object per line; a missing file or a torn line is simply not counted.
+function readApplyLog(path) {
+  try { return readFileSync(path, "utf8").split("\n").flatMap((l) => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } }); }
+  catch { return []; }
+}
+
 const { text, notification } = buildReport({
   now, days,
   packages,
   logText,
   runStats: readRunStats(join(dir, "run-stats.jsonl"), { since }),
+  applyLog: readApplyLog(join(dir, "apply-log.jsonl")),
   // The report writes nothing, so an unreadable health file only costs this
   // one section — say so and carry on rather than killing the digest.
   health: normalizeHistory((() => {

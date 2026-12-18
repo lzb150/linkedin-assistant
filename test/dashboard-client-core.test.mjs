@@ -6,13 +6,12 @@ const require = createRequire(import.meta.url);
 const core = require("../lib/dashboard-client-core.cjs");
 
 test("statusOfEntry: stored statuses pass through, everything else is new", () => {
-  for (const st of ["viewed", "closed"]) {
+  for (const st of ["viewed", "closed", "applied"]) {
     assert.equal(core.statusOfEntry({ status: st }), st, st);
   }
   assert.equal(core.statusOfEntry(undefined), "new");
   assert.equal(core.statusOfEntry({}), "new");
   assert.equal(core.statusOfEntry({ status: "ghosted" }), "new");
-  assert.equal(core.statusOfEntry({ status: "applied" }), "new", "pre-radar status reads as new");
 });
 
 const baseFilters = { statusSel: [], srcSel: [], query: "" };
@@ -92,4 +91,10 @@ test("visitedUpTo: the newest package on the page, never now, never backwards", 
   const now = Date.parse("2026-10-04T00:00:00Z");
   assert.equal(core.visitedUpTo([...page, "2027-01-01T00:00:00Z"], "2026-10-02T00:00:00.000Z", now), "2026-10-03T08:00:00.000Z");
   assert.equal(core.visitedUpTo(page, "2027-01-01T00:00:00.000Z", now), "2026-10-03T08:00:00.000Z", "a stored future value heals");
+});
+
+test("applied: a borderline card that was applied to answers to the Applied tab", () => {
+  assert.equal(core.tabOf({ tier: "borderline", status: "applied" }), "applied");
+  assert.deepEqual(core.APPLY_SOURCES, ["djinni"]);
+  assert.equal(core.MESSAGE_MAX, 4000);
 });

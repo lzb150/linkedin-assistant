@@ -1,6 +1,6 @@
 <div align="center">
 
-<img alt="linkedin-assistant — a local job radar that finds, scores and drafts, but never sends" src="docs/banner.png" width="960">
+<img alt="linkedin-assistant — a local job radar that finds, scores and drafts, and sends only on your click" src="docs/banner.png" width="960">
 
 <br>
 
@@ -20,8 +20,9 @@
 Your netrunner on the job market. It runs quietly on your Mac: watches recruiter
 messages in your LinkedIn inbox, sweeps DOU, Djinni, Himalayas, Telegram job channels and LinkedIn for vacancies,
 measures each one against your resume, and prepares ready-to-review
-reply/application drafts. **It never sends anything** — the final click is
-always yours.
+reply/application drafts. **It never sends anything by itself** — the final click is
+always yours. On a Djinni card that click can be the dashboard's own **Apply**
+button, which sends the letter through Djinni's form for you.
 
 ![The dashboard in its Night City skin — matched jobs sorted by relevance, with status counts and filters](docs/dashboard.png)
 
@@ -57,7 +58,8 @@ application package: tailored cover letter, link and resume path.
 **`03` Dashboard** — every package on one local page in a neon Night City skin
 (light and dark themes), sorted by relevance, with New/Viewed tabs, private
 notes, search and a source filter. Vacancies the board closes are marked Closed
-by a daily check.
+by a daily check. A Djinni card has an **Apply** button: edit the letter, press
+it, and the application goes through Djinni's own form.
 
 **`04` Runs on its own** — launchd agents check the inboxes and DOU/Djinni/Himalayas/Telegram
 hourly and LinkedIn every 3 hours. A run posts one macOS banner, and only when
@@ -69,7 +71,7 @@ this goes on while you are out ([how](docs/setup.md#keep-the-mac-awake-with-the-
 
 ## Key principles
 - 🔒 **Security:** your password is never stored (you log in once yourself), everything is local; no API keys at all (the optional Telegram alerts are the one exception: their text goes to your own bot)
-- 🚫 **No auto-send:** the scripts only prepare — you review and apply manually
+- 🚫 **No auto-send:** the scripts only prepare. Nothing goes out on a schedule or by score; a Djinni application is sent only when you press **Apply** on its card ([how](docs/dashboard.md#apply-button)), everything else you apply to by hand
 - ⚖️ **Minimal risk:** DOU via legal RSS, LinkedIn scraping modest and toggleable
 
 ## Quick start
