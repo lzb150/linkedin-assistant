@@ -1,6 +1,6 @@
 # Apply button for Djinni and DOU — design
 
-Date: 2026-12-18. Status: awaiting owner approval.
+Date: 2026-12-18. Status: approved by the owner 2026-12-18.
 
 ## Intent
 
@@ -41,6 +41,12 @@ steps done by the tool on one click.
 - DOU, last 14 packages: 7 external (`a.replied-external`), 3 closed, 4 with
   DOU's own reply block. That block needs a DOU login; its form is not yet seen.
 - Saved sessions: `.djinni-profile` exists; DOU has none.
+- Djinni after an application (first live send, 2026-12-18): the vacancy page
+  has no `#apply_form`; in its place stands "You've applied to this job
+  already. Open dialog →" with `a[href="/my/inbox/<id>/"]`. That link without an
+  apply form beside it is the confirmation signal (`djinniConfirmed`).
+- A Djinni vacancy can also show neither form nor marker (seen on 861140):
+  the tool answers "No apply form found" there.
 
 ## Approaches
 

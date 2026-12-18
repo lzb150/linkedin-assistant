@@ -14,7 +14,9 @@ const LETTER = "Вітаю!\n\nI build Playwright suites that stay green 🚀\n 
 let srv, base, posts;
 test.beforeAll(async () => {
   srv = http.createServer((req, res) => {
-    const file = join(DIR, req.url.replace(/^\//, "").replace(/[^\w.-]/g, ""));
+    const { pathname, search } = new URL(req.url, "http://x");
+    const file = join(DIR, pathname.replace(/^\//, "").replace(/[^\w.-]/g, ""));
+    if (/^\/my\/inbox\/\d+\/$/.test(pathname)) { res.writeHead(200, { "content-type": "text/html" }); return res.end('<!doctype html><title>Dialog</title><a href="/logout">Log out</a><p>Thread</p>'); }
     if (req.url === "/gone.html") { res.writeHead(404, { "content-type": "text/html" }); return res.end("<h1>404</h1>"); }
     if (req.url === "/broken.html") { res.writeHead(503, { "content-type": "text/html" }); return res.end("<h1>503</h1>"); }
     if (req.method === "POST") {
@@ -22,8 +24,12 @@ test.beforeAll(async () => {
       req.on("data", (c) => chunks.push(c));
       req.on("end", () => {
         posts.push({ url: req.url, form: new URLSearchParams(Buffer.concat(chunks).toString("utf8")) });
+        // What Djinni shows after an application (read off a live page 2026-12-18):
+        // the vacancy again, the apply form replaced by "You've applied … Open dialog →".
+        // ?thread: the answer is a redirect to the dialog; ?silent: nothing says it was taken.
+        if (search === "?thread") { res.writeHead(303, { location: "/my/inbox/27656831/" }); return res.end(); }
         res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-        res.end('<!doctype html><title>Sent</title><a href="/logout">Log out</a><p>Thread</p>');
+        res.end(search === "?silent" ? '<!doctype html><title>?</title><a href="/logout">Log out</a><p>Something else</p>' : readFileSync(join(DIR, "applied.html")));
       });
       return;
     }
@@ -37,9 +43,6 @@ test.beforeAll(async () => {
 test.afterAll(() => new Promise((r) => srv.close(r)));
 test.beforeEach(() => { posts = []; });
 
-// What Djinni's confirmation looks like in these fixtures: the page the POST answers with.
-const sentPage = async (page) => (await page.title()) === "Sent";
-
 // → { outcome, submitted } for one fixture page.
 async function run(page, name, opts = {}) {
   let submitted = 0;
@@ -48,7 +51,7 @@ async function run(page, name, opts = {}) {
 }
 
 test("a plain form is submitted once with the letter as typed, and the other fields as the site had them", async ({ page }) => {
-  const r = await run(page, "plain.html", { confirm: sentPage });
+  const r = await run(page, "plain.html");
 
   expect(r).toEqual({ outcome: "applied", submitted: 1 });
   expect(posts).toHaveLength(1);
@@ -60,9 +63,14 @@ test("a plain form is submitted once with the letter as typed, and the other fie
   expect(form.has("save_msg_template")).toBe(false);
 });
 
+test("a submit that lands on the dialog is applied too", async ({ page }) => {
+  expect(await run(page, "plain.html?thread")).toEqual({ outcome: "applied", submitted: 1 });
+  expect(posts).toHaveLength(1);
+});
+
 test("without a confirmation from the page the answer is unverified, never applied", async ({ page }) => {
   expect(await djinniConfirmed(page)).toBe(false);
-  expect(await run(page, "plain.html")).toEqual({ outcome: "unverified", submitted: 1 });
+  expect(await run(page, "plain.html?silent")).toEqual({ outcome: "unverified", submitted: 1 });
   expect(posts).toHaveLength(1);
 });
 
@@ -83,9 +91,10 @@ for (const [name, outcome] of Object.entries({
   "no-form.html": "unrecognized",
   "radio-question.html": "questions",
   "extra-field.html": "unrecognized",
+  "applied.html": "already-applied",
 })) {
   test(`${name} → ${outcome}, nothing is posted`, async ({ page }) => {
-    expect(await run(page, name, { confirm: sentPage })).toEqual({ outcome, submitted: 0 });
+    expect(await run(page, name)).toEqual({ outcome, submitted: 0 });
     expect(posts).toHaveLength(0);
   });
 }
@@ -105,7 +114,7 @@ test("a check-only run reads the page and never fills or submits the form", asyn
   expect(await run(page, "plain.html", { checkOnly: true })).toEqual({ outcome: "unverified", submitted: 0 });
   await expect(page.locator("#message")).toHaveValue("");
   expect(posts).toHaveLength(0);
-  expect(await run(page, "plain.html", { checkOnly: true, confirm: async () => true })).toEqual({ outcome: "already-applied", submitted: 0 });
+  expect(await run(page, "applied.html", { checkOnly: true })).toEqual({ outcome: "already-applied", submitted: 0 });
 });
 
 // Review #2: "submitted" must be raised before the click, or a click that fails half-way reads as "nothing sent".
@@ -120,4 +129,11 @@ test("the submit is announced before the click, so a click that fails is not rep
 test("a cancelled run stops before the submit", async ({ page }) => {
   expect(await run(page, "plain.html", { cancelled: () => true })).toEqual({ outcome: "unrecognized", submitted: 0 });
   expect(posts).toHaveLength(0);
+});
+
+// A dialog link beside a live apply form (the recruiter wrote first) is not an application.
+test("a dialog link on a page that still has the apply form does not count as applied", async ({ page }) => {
+  await page.goto(`${base}/plain.html`);
+  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<a href="/my/inbox/5/">Open dialog →</a>'));
+  expect(await djinniConfirmed(page)).toBe(false);
 });
