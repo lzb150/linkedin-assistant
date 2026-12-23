@@ -47,4 +47,11 @@ try {
 } finally { await closeBounded(ctx, { log }); }
 
 if (dry) log(`Dry run: ${edits.length} of ${todo.length} would be stored.`);
-else { await store.save(await store.read("thread ids not stored"), edits); log(`Stored ${edits.length} of ${todo.length}.`); }
+else {
+  await store.save(await store.read("thread ids not stored"), edits);
+  // Counted from the store, not from what was sent: a state server still on
+  // the old code answers 200 and keeps nothing, and a refused edit is skipped.
+  const after = await store.read("could not check what was stored");
+  const kept = edits.filter(({ url, patch }) => after[url]?.thread === patch.thread).length;
+  log(`Stored ${kept} of ${todo.length}.${kept < edits.length ? " Some ids were not kept — restart the state server (it may run the old code) and run this again." : ""}`);
+}

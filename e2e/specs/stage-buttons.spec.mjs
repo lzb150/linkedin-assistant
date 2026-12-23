@@ -16,7 +16,7 @@ test.describe("stage buttons", () => {
     await expect(dashboard.card(JOBS.acme.title).stageButtons).toBeHidden();
   });
 
-  test("Interview implies a reply, lands in the store beside status applied, and a second click takes it back", async ({ dashboard, server }) => {
+  test("Interview implies a reply, lands in the store beside status applied, and a second click takes both back", async ({ dashboard, server }) => {
     await dashboard.toggleAppliedTab();
     const globex = dashboard.card(JOBS.globex.title);
 
@@ -31,8 +31,8 @@ test.describe("stage buttons", () => {
     await globex.toggleStage("Interview");
 
     await expect(globex.stageButton("Interview")).toHaveAttribute("aria-pressed", "false");
-    await expect(globex.stageButton("Replied")).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(() => Object.hasOwn(server.readState()[JOBS.globex.url], "interviewAt")).toBe(false);
+    await expect(globex.stageButton("Replied")).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => Object.keys(server.readState()[JOBS.globex.url]).sort()).toEqual(["appliedAt", "status", "updatedAt"]);
     await expect(dashboard.appliedTab).toHaveText("Applied 1");
   });
 

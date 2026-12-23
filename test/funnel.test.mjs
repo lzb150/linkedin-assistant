@@ -19,6 +19,8 @@ test("repliedEdits: only applied entries whose thread is unread and not yet repl
     { url: "c", patch: { stamps: { repliedAt: now } } },
   ]);
   assert.deepEqual(repliedEdits(map, [], now), []);
+  // Review #7: the owner took Replied back; a thread that is still unread must not set it again.
+  assert.deepEqual(repliedEdits({ u: { status: "applied", thread: "1", repliedUndone: true } }, ["1"], now), []);
   assert.deepEqual(repliedEdits({ _meta: { thread: "1", status: "applied" } }, ["1"], now), []);
 });
 

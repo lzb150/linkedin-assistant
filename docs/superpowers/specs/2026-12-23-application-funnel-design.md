@@ -71,7 +71,10 @@ the application, so the weekly report can show conversion by source and by score
 - Setting a later stage fills the earlier stamps that are missing with the same
   time only for `repliedAt` (an interview implies a reply). Rejected fills
   nothing: a refusal without a conversation stays visible as such.
-- Pressing the active stage button again clears that stamp (undo).
+- Pressing the active stage button again clears that stamp (undo). Undoing
+  Interview or Offer also clears the `repliedAt` it filled in. Replied undone
+  by its own button sets `repliedUndone`, and the inbox check then leaves the
+  card alone (added after the review, 2026-12-23).
 - `appliedAt` is also written when the owner presses "Mark applied" (today only
   the Apply button writes it; a DOU card has none).
 - Any stage change bumps `updatedAt`, so the 90-day archive clock restarts.

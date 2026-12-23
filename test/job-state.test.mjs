@@ -163,3 +163,21 @@ test("mergeEntry: marking applied writes appliedAt once", () => {
   const again = mergeEntry({ u: { status: "applied", appliedAt: "old" } }, "u", { note: "n" });
   assert.equal(again.u.appliedAt, "old");
 });
+
+// Review #4: any edit of an applied entry without appliedAt (one marked before
+// the funnel existed) stamped it with the time of that edit, and the 14-day
+// "no answer" clock started from a note.
+test("mergeEntry: appliedAt is written when the card becomes Applied, not on a later edit", () => {
+  const noted = mergeEntry({ u: { status: "applied" } }, "u", { note: "n" });
+  assert.ok(!("appliedAt" in noted.u));
+  const reapplied = mergeEntry(mergeEntry({ u: { status: "applied", appliedAt: "2026-12-01T00:00:00.000Z" } }, "u", { status: "viewed" }), "u", { status: "applied" });
+  assert.equal(reapplied.u.appliedAt, reapplied.u.updatedAt);
+});
+
+// Review #5: Date.parse reads "1" and rolls 31 February over, and the value was stored as sent.
+test("validatePatch: a stage stamp must be a canonical ISO time", () => {
+  for (const bad of ["1", "garbage 1", "2026-02-31T00:00:00.000Z", "2026-12-20", "2026-12-20T00:00:00Z"]) {
+    assert.ok(!validatePatch({ stamps: { repliedAt: bad } }), bad);
+  }
+  assert.ok(validatePatch({ stamps: { repliedAt: new Date("2026-12-20T10:00:00Z").toISOString() } }));
+});

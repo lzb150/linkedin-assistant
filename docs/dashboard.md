@@ -135,7 +135,10 @@ is a date beside it in `job-state.json`:
 | **Rejected** | you. It fills in nothing else, so a refusal without a conversation stays visible as one |
 | **No answer** | nobody: the card reads so after 14 days without a reply, and becomes Replied if one comes later |
 
-Press a stage button again to take it back. The line beside the buttons gives
+Press a stage button again to take it back. Taking back Interview or Offer
+also takes back the Replied it implied. Replied taken back on a Djinni card
+stays off even while its thread is unread — the tool will not set it again; you
+do. The line beside the buttons gives
 the path: `applied 4 d ago → replied 2 d ago → interview today`. Under the
 Applied tab the cards waiting for your move come first (Replied, Interview,
 Offer), then the ones still waiting for an answer, oldest first, then No answer
@@ -143,7 +146,9 @@ and Rejected. Moving a card out of Applied (New or Viewed) drops its stages.
 
 The tool tells that *something* arrived in a Djinni thread, not what: it never
 opens the thread (that would mark it read on Djinni), so an invitation and a
-refusal both read Replied until you say which. Only applications sent by the
+refusal both read Replied until you say which. It also sees only what is
+unread at the hourly check: a reply you opened on Djinni before that never
+marks the card, so press Replied yourself. Only applications sent by the
 Apply button carry the thread; for the ones sent before this existed, run
 `node backfill-threads.mjs --dry`, then without `--dry`. It opens each vacancy
 page, reads the "Open dialog" link and stores its id. Nothing here notifies you
