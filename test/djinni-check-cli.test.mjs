@@ -127,3 +127,27 @@ test("djinni-check.mjs: a 5xx or a page with neither /logout nor a login form is
     assert.doesNotMatch(log, /Session expired/, name);
   }
 });
+
+test("djinni-check.mjs: an unread thread marks its application Replied, once, and touches no other card", async (t) => {
+  const U = "https://djinni.co/jobs/1-qa/", OTHER = "https://djinni.co/jobs/2-qa/";
+  const p = makeProject(t, {
+    scripts: ["djinni-check.mjs"], bins: quiet, playwright: playwrightWith([{ id: "333", label: "Acme" }]),
+    state: { _meta: {}, [U]: { status: "applied", appliedAt: "2026-12-18T10:00:00.000Z", thread: "333" }, [OTHER]: { status: "applied", appliedAt: "2026-12-18T10:00:00.000Z", thread: "444" } },
+  });
+  const OFF = { STATE_SERVER: "http://127.0.0.1:1" };   // never the live server's store
+  await spawnScript(p, "djinni-check.mjs", OFF).done;
+  const first = p.json("job-state.json");
+  assert.match(first[U].repliedAt, /^\d{4}-\d\d-\d\dT.*Z$/);
+  assert.equal(first[U].status, "applied");
+  assert.ok(!("repliedAt" in first[OTHER]));
+  await spawnScript(p, "djinni-check.mjs", OFF).done;
+  assert.equal(p.json("job-state.json")[U].repliedAt, first[U].repliedAt);
+});
+
+test("djinni-check.mjs: an unreadable job-state.json does not fail the inbox check", async (t) => {
+  const p = project(t, playwrightWith([{ id: "333", label: "Acme" }]));
+  writeFileSync(p.path("job-state.json"), "{ not json");
+  await spawnScript(p, "djinni-check.mjs", { STATE_SERVER: "http://127.0.0.1:1" }).done;   // exit 0
+  assert.equal(p.json("djinni-notify-state.json").count, 1);
+  assert.equal(p.read("job-state.json"), "{ not json");
+});

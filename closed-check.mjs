@@ -11,7 +11,7 @@
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { readStoreOrExit, writeStore, mergeEntry, STATE_SERVER_URL } from "./lib/job-state.mjs";
+import { createStateClient } from "./lib/state-client.mjs";
 import { writeJsonAtomic, readJson } from "./lib/json-file.mjs";
 import { log, stampHeartbeat } from "./lib/notify.mjs";
 import { isClosed, selectCandidates, selectReprobes, planArchive, planPrune, mayClose, onBoardHost, MARKER_LANG } from "./lib/closed.mjs";
@@ -58,58 +58,9 @@ try {
 }
 const saveChecked = () => { if (checkedReadable) writeJsonAtomic(CHECKED, { ...checked, _tried: tried, _gone: gone }); };
 
-// The dashboard edits job-state.json through the state server (POST /state:
-// one read-modify-write per request, serialised on its event loop), and this
-// script used to write the file beside it — a click landing in the
-// microseconds between our read and our write was lost. So while the server
-// answers GET /health, every edit goes through it, one POST each with the
-// payload a dashboard click sends, and the file is never written from here. A
-// server that is down (launchd restarting it) takes the direct path, as
-// before; one that goes away mid-run flips to it with a line in the log.
-let viaServer = await (async () => {
-  try {
-    const res = await fetch(`${STATE_SERVER_URL}/health`, { signal: AbortSignal.timeout(1000) });
-    await discardBody(res);
-    return res.status === 200;
-  } catch { return false; }
-})();
-async function serverRead() {
-  const res = await fetch(`${STATE_SERVER_URL}/state`, { signal: AbortSignal.timeout(5000) });
-  if (!res.ok) { await discardBody(res); throw new Error(`GET /state ${res.status}`); }
-  return res.json();
-}
-async function serverPatch(url, patch) {
-  const res = await fetch(`${STATE_SERVER_URL}/state`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, patch }), signal: AbortSignal.timeout(5000) });
-  await discardBody(res);
-  if (!res.ok) throw Object.assign(new Error(`POST /state ${res.status}`), { status: res.status });
-}
-const direct = (e) => { viaServer = false; log(`  · state server went away (${e.message}) — writing job-state.json directly`); };
-// The store as it is NOW: the server's copy while it is up, else the file.
-async function readLive(reason) {
-  if (viaServer) { try { return await serverRead(); } catch (e) { direct(e); } }
-  return readStoreOrExit(STATE, reason);
-}
-// A batch of edits — [{ url, patch }], each the payload a dashboard click
-// sends — into the store: one POST each through the server, or merged into
-// the fresh `map` and written once.
-async function save(map, edits) {
-  if (!edits.length) return;
-  if (viaServer) { try { return await saveViaServer(edits); } catch (e) { direct(e); } }
-  for (const { url, patch } of edits) map = mergeEntry(map, url, patch);
-  writeStore(STATE, map);
-}
-// One POST per edit. A 4xx is the server refusing THAT edit (a legacy key that
-// is no http url), not the server being gone: it is skipped and counted. Read
-// as an outage, it flipped the run to writing the file directly, over whatever
-// the server had saved meanwhile. Anything else throws, for the direct path.
-async function saveViaServer(edits) {
-  let rejected = 0;
-  for (const { url, patch } of edits) {
-    try { await serverPatch(url, patch); }
-    catch (e) { if (!(e.status >= 400 && e.status < 500)) throw e; rejected++; }
-  }
-  if (rejected) log(`  · state server rejected ${rejected} edit(s) — left as they are`);
-}
+// Every edit goes through the state server while it is up, else straight into
+// the file (lib/state-client.mjs has the why).
+const { read: readLive, save } = await createStateClient({ statePath: STATE, log });
 const CLOSE = { status: "closed" };
 // The dashboard's own clearing patch: an entry with neither status nor note
 // is dropped by the store (mergeEntry), which is how a prune deletes one.
