@@ -144,3 +144,11 @@ test("buildReport counts the applications the Apply button sent inside the windo
   assert.doesNotMatch(buildReport({ now, days: 7, packages: [], logText: "", health: {} }).text, /Apply button/);
   assert.doesNotMatch(buildReport({ now, days: 7, packages: [], logText: "", health: {}, applyLog: [{ at: "2026-09-05T10:00:00Z", event: "questions" }] }).text, /Apply button/);
 });
+
+test("buildReport: the funnel lines follow the digest when something is applied, and are absent otherwise", () => {
+  const stateMap = { u: { status: "applied", appliedAt: daysAgo(3), repliedAt: daysAgo(1) } };
+  const r = buildReport({ now, days: 7, packages: [{ url: "u", source: "djinni", llm_score: "90", generated: daysAgo(5) }], logText: "", health: {}, stateMap });
+  assert.match(r.text, /\nFunnel: 1 applied → 1 replied \(100%\)/);
+  assert.match(r.text, /\n  median days to reply: 2$/);
+  assert.doesNotMatch(buildReport({ now, days: 7, packages: [], logText: "", health: {} }).text, /Funnel/);
+});

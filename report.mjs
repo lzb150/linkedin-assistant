@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { readPackages } from "./lib/packages.mjs";
 import { readJson } from "./lib/json-file.mjs";
+import { readStore } from "./lib/job-state.mjs";
 import { normalizeHistory } from "./lib/source-health.mjs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -48,6 +49,12 @@ const { text, notification } = buildReport({
   logText,
   runStats: readRunStats(join(dir, "run-stats.jsonl"), { since }),
   applyLog: readApplyLog(join(dir, "apply-log.jsonl")),
+  // The funnel reads the dashboard's store; like the health file below, an
+  // unreadable one costs only its own lines.
+  stateMap: (() => {
+    try { return readStore(join(dir, "job-state.json")); }
+    catch (e) { console.error(`⚠ job-state.json unreadable (${e.message}) — the funnel lines are left out`); return {}; }
+  })(),
   // The report writes nothing, so an unreadable health file only costs this
   // one section — say so and carry on rather than killing the digest.
   health: normalizeHistory((() => {
