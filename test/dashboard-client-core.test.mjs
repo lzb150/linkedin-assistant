@@ -99,3 +99,37 @@ test("applied: a borderline card that was applied to answers to the Applied tab"
   assert.deepEqual(core.APPLY_OPEN_HASH, { dou: "#apply" }, "DOU forbids automated replies: its card only opens the form");
   assert.equal(core.MESSAGE_MAX, 4000);
 });
+
+// Application funnel: stage stamps beside status "applied".
+const A = { status: "applied", appliedAt: "2026-12-01T10:00:00.000Z" };
+const at = (iso) => Date.parse(iso);
+test("stageOf: precedence and the derived no-answer", () => {
+  assert.equal(core.stageOf({ status: "viewed" }), null);
+  assert.equal(core.stageOf(undefined), null);
+  assert.equal(core.stageOf(A, at("2026-12-10T10:00:00Z")), "applied");
+  assert.equal(core.stageOf(A, at("2026-12-15T10:00:01Z")), "noanswer");          // 14 days and a second
+  assert.equal(core.stageOf({ ...A, repliedAt: "2026-12-20T00:00:00Z" }, at("2026-12-25T00:00:00Z")), "replied");
+  assert.equal(core.stageOf({ ...A, repliedAt: "x", interviewAt: "x", rejectedAt: "x" }), "rejected");
+  assert.equal(core.stageOf({ ...A, offerAt: "x", interviewAt: "x" }), "offer");
+});
+test("stagePatch: sets, back-fills only repliedAt, toggles off", () => {
+  const now = "2026-12-23T09:00:00.000Z";
+  assert.deepEqual(core.stagePatch(A, "interview", now), { stamps: { interviewAt: now, repliedAt: now } });
+  assert.deepEqual(core.stagePatch({ ...A, repliedAt: "r" }, "offer", now), { stamps: { offerAt: now } });
+  assert.deepEqual(core.stagePatch(A, "rejected", now), { stamps: { rejectedAt: now } });
+  assert.deepEqual(core.stagePatch({ ...A, repliedAt: "r" }, "replied", now), { stamps: { repliedAt: null } });
+});
+test("stageRank: the owner's move first, rejected last", () => {
+  assert.deepEqual(["replied", "interview", "offer", "applied", "noanswer", "rejected"].map(core.stageRank), [0, 1, 2, 3, 4, 5]);
+});
+test("mergeEntryLocal: stamps set and cleared; leaving applied drops them", () => {
+  const e = core.mergeEntryLocal(A, { stamps: { repliedAt: "r", offerAt: null } });
+  assert.equal(e.repliedAt, "r"); assert.ok(!("offerAt" in e));
+  const back = core.mergeEntryLocal({ ...e, thread: "42" }, { status: "viewed" });
+  assert.deepEqual(back, { status: "viewed", thread: "42" });
+  assert.equal(core.mergeEntryLocal(A, { thread: "7" }).thread, "7");
+});
+test("entryToPatch: stamps field pushes all four, null for the missing", () => {
+  assert.deepEqual(core.entryToPatch({ ...A, repliedAt: "r" }, ["stamps"]),
+    { stamps: { repliedAt: "r", interviewAt: null, offerAt: null, rejectedAt: null } });
+});

@@ -239,3 +239,16 @@ test("POST /apply is not served without an applier", async (t) => {
   const { base } = await startStateServer(t);
   assert.equal((await applyPost(base)).status, 404);
 });
+
+test("POST /state refuses a stage stamp in the future and leaves the store alone", async (t) => {
+  const { base } = await startStateServer(t);
+  const U = "https://example.com/jobs/77/";
+  const post = (patch) => fetch(`${base}/state`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: U, patch }) });
+  assert.equal((await post({ status: "applied" })).status, 200);
+  assert.equal((await post({ stamps: { repliedAt: "2999-01-01T00:00:00.000Z" } })).status, 400);
+  const ok = await post({ stamps: { repliedAt: "2026-12-20T00:00:00.000Z" } });
+  assert.equal(ok.status, 200);
+  const state = await fetch(`${base}/state`).then((r) => r.json());
+  assert.equal(state[U].repliedAt, "2026-12-20T00:00:00.000Z");
+  assert.equal(state[U].status, "applied");
+});

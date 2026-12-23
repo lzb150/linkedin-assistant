@@ -144,3 +144,22 @@ test("normalize ignores a __proto__ key instead of letting it replace the protot
   assert.equal(out.status, undefined, "nothing leaks in through the prototype");
   assert.deepEqual(JSON.parse(JSON.stringify(out)), { _meta: {}, "https://x/1": { status: "viewed" } });
 });
+
+test("validatePatch: stage stamps and thread", () => {
+  assert.ok(validatePatch({ stamps: { repliedAt: "2026-12-20T00:00:00.000Z", offerAt: null } }));
+  assert.ok(!validatePatch({ stamps: { repliedAt: "soon" } }));
+  assert.ok(!validatePatch({ stamps: { repliedAt: "2999-01-01T00:00:00.000Z" } }));
+  assert.ok(!validatePatch({ stamps: { status: "x" } }));
+  assert.ok(!validatePatch({ stamps: [] }));
+  assert.ok(!validatePatch({ stamps: null }));
+  assert.ok(validatePatch({ thread: "1234567" }));
+  assert.ok(!validatePatch({ thread: "12/../3" }));
+  assert.ok(!validatePatch({ thread: 5 }));
+});
+
+test("mergeEntry: marking applied writes appliedAt once", () => {
+  const m = mergeEntry({}, "https://jobs.dou.ua/x", { status: "applied" });
+  assert.equal(m["https://jobs.dou.ua/x"].appliedAt, m["https://jobs.dou.ua/x"].updatedAt);
+  const again = mergeEntry({ u: { status: "applied", appliedAt: "old" } }, "u", { note: "n" });
+  assert.equal(again.u.appliedAt, "old");
+});
