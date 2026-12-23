@@ -1,6 +1,6 @@
 # Application funnel — design
 
-Date: 2026-12-23. Status: awaiting the owner's approval.
+Date: 2026-12-23. Status: approved by the owner 2026-12-23.
 
 ## Intent
 
@@ -122,7 +122,8 @@ The lines are omitted while nothing is applied.
 
 - 14 days to "No answer"; a constant in one place.
 - Report covers all applied entries, not the week.
-- Score bands 70–84 and 85+.
+- Score bands 70–84 and 85+; `<70` added while building: all four real
+  applications were sent from Borderline cards and would have been in no band.
 - Replied back-fills only itself; Rejected back-fills nothing.
 
 ## Left to the builder

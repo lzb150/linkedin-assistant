@@ -58,9 +58,9 @@ readable. A card is **New** until you open the job or expand its letter, which
 marks it **Viewed** automatically; **Closed** is set by the closed-vacancy check
 below and drops out of the New
 and Viewed views (deselect both tabs to see everything). **Applied** is set only by the [Apply button](#apply-button) when the board
-confirmed the application, and has its own tab. That is the whole model —
-there is no answered/interview pipeline (the conversations live
-in your mailbox, not here). You can attach private notes to any card; they are
+confirmed the application (or by **Mark applied** on a board you reply on by
+hand), and has its own tab; what happens after it is the
+[application funnel](#application-funnel). You can attach private notes to any card; they are
 saved to disk via the state server. The header shows New / Viewed with live
 counts, both selected by default. A third **Borderline** tab appears only while
 there are borderline packages — LLM verdicts just under `llm.minScore`, or
@@ -121,6 +121,32 @@ company's site shows DOU's link there instead of the form.
 LinkedIn, Himalayas and Telegram cards have neither button; **Copy letter** is
 the way there.
 
+### Application funnel
+
+An Applied card shows what came next. The status stays **Applied**; each stage
+is a date beside it in `job-state.json`:
+
+| Stage | Who sets it |
+|---|---|
+| **Replied** | the Djinni inbox check, when the application's own thread turns unread ([how](inbox.md#djinni-inbox-combined-dock-badge)); you, on any other board |
+| **Interview**, **Offer** | you. Either one also marks the card Replied if it was not |
+| **Rejected** | you. It fills in nothing else, so a refusal without a conversation stays visible as one |
+| **No answer** | nobody: the card reads so after 14 days without a reply, and becomes Replied if one comes later |
+
+Press a stage button again to take it back. The line beside the buttons gives
+the path: `applied 4 d ago → replied 2 d ago → interview today`. Under the
+Applied tab the cards waiting for your move come first (Replied, Interview,
+Offer), then the ones still waiting for an answer, oldest first, then No answer
+and Rejected. Moving a card out of Applied (New or Viewed) drops its stages.
+
+The tool tells that *something* arrived in a Djinni thread, not what: it never
+opens the thread (that would mark it read on Djinni), so an invitation and a
+refusal both read Replied until you say which. Only applications sent by the
+Apply button carry the thread; for the ones sent before this existed, run
+`node backfill-threads.mjs --dry`, then without `--dry`. It opens each vacancy
+page, reads the "Open dialog" link and stores its id. Nothing here notifies you
+of anything: silence only changes the label.
+
 ![Card expanded in the Night City skin — cover letter, private note](card.png)
 
 **Find & freshness** — a search box filters cards by title, company, or skill
@@ -171,7 +197,21 @@ median per-run yield of every source. `node report.mjs` prints it;
 launchd job (`com.eugene.jobs-report.plist`, ships as `.example`, Monday
 09:00) does. `REPORT_DAYS=14` widens the window. The run and LLM counts come from
 `run-stats.jsonl`; for runs older than that file they fall back to the run logs in
-`logs/`, which cover only what the log rotation still holds. Install:
+`logs/`, which cover only what the log rotation still holds. While anything is
+Applied, the digest ends with the [funnel](#application-funnel) — over every
+application in the store, not the week, because a week's worth is too few to
+read:
+
+```
+Funnel: 12 applied → 4 replied (33%) → 2 interview → 0 offer · 1 rejected · 5 no answer · 2 waiting
+  by source: djinni 9→4 · dou 3→0
+  by LLM score: 85+ 5→3 · 70–84 4→1 · <70 3→0
+  median days to reply: 2
+```
+
+`9→4` is applications → replies. `<70` is a Borderline card you applied to
+anyway. Applied cards are archived 90 days after their last change, so the
+funnel covers about the last three months. Install:
 
 ```bash
 cp com.example.jobs-report.plist.example \
