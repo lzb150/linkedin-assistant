@@ -6,7 +6,7 @@ import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { applyDjinni, djinniConfirmed } from "../../lib/apply/djinni.mjs";
+import { applyDjinni, djinniConfirmed, djinniThread } from "../../lib/apply/djinni.mjs";
 
 const DIR = fileURLToPath(new URL("../fixtures/djinni-apply/", import.meta.url));
 const LETTER = "Вітаю!\n\nI build Playwright suites that stay green 🚀\n  — Eugene";
@@ -136,4 +136,27 @@ test("a dialog link on a page that still has the apply form does not count as ap
   await page.goto(`${base}/plain.html`);
   await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<a href="/my/inbox/5/">Open dialog →</a>'));
   expect(await djinniConfirmed(page)).toBe(false);
+});
+
+// The conversation Djinni opens for an application: its id links the card to
+// the inbox, so a reply there can mark the card Replied (lib/funnel.mjs).
+test("the conversation id is reported for a confirmed send, a redirect to the dialog and an earlier application", async ({ page }) => {
+  for (const [name, opts, outcome] of [
+    ["plain.html", {}, "applied"],
+    ["plain.html?thread", {}, "applied"],
+    ["applied.html", { checkOnly: true }, "already-applied"],
+  ]) {
+    const threads = [];
+    const r = await run(page, name, { ...opts, onThread: (id) => threads.push(id) });
+    expect(r.outcome, name).toBe(outcome);
+    expect(threads, name).toEqual(["27656831"]);
+  }
+});
+
+test("no conversation id without a confirmed application", async ({ page }) => {
+  const threads = [];
+  expect((await run(page, "plain.html?silent", { onThread: (id) => threads.push(id) })).outcome).toBe("unverified");
+  expect((await run(page, "questions.html", { onThread: (id) => threads.push(id) })).outcome).toBe("questions");
+  expect(threads).toEqual([]);
+  expect(await djinniThread(page)).toBe(null);
 });

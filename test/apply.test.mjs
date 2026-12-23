@@ -241,3 +241,22 @@ test("apply: a check that could not look (busy, logged out) leaves the send unco
   for (let i = 0; i < 3; i++) await s.apply({ url: U, message: "Hi" });
   assert.deepEqual(s.calls.map((c) => c.checkOnly), [false, true, true]);
 });
+
+test("apply: the board's conversation id is stored with the application, and only a numeric one", async (t) => {
+  const s = setup(t, { run: async (_page, o) => { o.onThread("777"); return "applied"; } });
+  await s.apply({ url: U, message: "Hello" });
+  const stored = JSON.parse(s.stateText())[U];
+  assert.equal(stored.status, "applied");
+  assert.equal(stored.thread, "777");
+
+  const bad = setup(t, { run: async (_page, o) => { o.onThread("../x"); return "applied"; } });
+  await bad.apply({ url: U, message: "Hello" });
+  assert.ok(!("thread" in JSON.parse(bad.stateText())[U]));
+});
+
+test("apply: a thread id read on a send nobody confirmed is not stored", async (t) => {
+  const s = setup(t, { run: async (_page, o) => { o.onThread("777"); return "unverified"; } });
+  const before = s.stateText();
+  await s.apply({ url: U, message: "Hello" });
+  assert.equal(s.stateText(), before);
+});
