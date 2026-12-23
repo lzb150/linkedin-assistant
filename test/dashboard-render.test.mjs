@@ -196,3 +196,11 @@ test("renderCard: only a live card of a board with an adapter gets the Apply but
     assert.doesNotMatch(html, /apply-send|apply-open|contenteditable|applyJob|openApply/, `${fm.source} ${fm.url}`);
   }
 });
+
+test("renderCard: a live card carries the four stage buttons, hidden until it is Applied; a read-only card has none", () => {
+  const live = renderCard(toItem({ fm: { title: "QA", company: "Acme", url: "https://example.com/jobs/1/", source: "dou" }, cover: "Hi" }), 0);
+  assert.match(live, /<div class="stage-row" hidden>/);
+  assert.deepEqual([...live.matchAll(/data-stage="(\w+)"/g)].map((m) => m[1]), ["replied", "interview", "offer", "rejected"]);
+  const readOnly = renderCard(toItem({ fm: { title: "QA", company: "Acme", url: "javascript:void(0)", source: "dou" }, cover: "Hi" }), 0);
+  assert.doesNotMatch(readOnly, /stage-row|data-stage/);
+});
