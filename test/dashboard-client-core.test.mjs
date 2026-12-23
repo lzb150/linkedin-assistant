@@ -114,7 +114,7 @@ test("stageOf: precedence and the derived no-answer", () => {
 });
 test("stagePatch: sets, back-fills only repliedAt, toggles off", () => {
   const now = "2026-12-23T09:00:00.000Z";
-  assert.deepEqual(core.stagePatch(A, "interview", now), { stamps: { interviewAt: now, repliedAt: now } });
+  assert.deepEqual(core.stagePatch(A, "interview", now), { stamps: { interviewAt: now } });   // the merge fills repliedAt, against the stored entry
   assert.deepEqual(core.stagePatch({ ...A, repliedAt: "r" }, "offer", now), { stamps: { offerAt: now } });
   assert.deepEqual(core.stagePatch(A, "rejected", now), { stamps: { rejectedAt: now } });
   assert.deepEqual(core.stagePatch({ ...A, repliedAt: "r" }, "replied", now), { stamps: { repliedAt: null } });
@@ -129,7 +129,23 @@ test("mergeEntryLocal: stamps set and cleared; leaving applied drops them", () =
   assert.deepEqual(back, { status: "viewed", thread: "42" });
   assert.equal(core.mergeEntryLocal(A, { thread: "7" }).thread, "7");
 });
-test("entryToPatch: stamps field pushes all four, null for the missing", () => {
-  assert.deepEqual(core.entryToPatch({ ...A, repliedAt: "r" }, ["stamps"]),
-    { stamps: { repliedAt: "r", interviewAt: null, offerAt: null, rejectedAt: null } });
+// Review 2026-12-23: a stage click from a tab whose copy of the store is old
+// (the inbox check stamped repliedAt meanwhile) moved the real reply date.
+test("mergeEntryLocal: a stamp already set is never moved; an interview or an offer fills a missing repliedAt", () => {
+  const replied = { ...A, repliedAt: "2026-12-05T08:00:00.000Z" };
+  const later = "2026-12-10T08:00:00.000Z";
+  assert.equal(core.mergeEntryLocal(replied, { stamps: { repliedAt: later } }).repliedAt, replied.repliedAt);
+  assert.deepEqual(core.mergeEntryLocal(replied, { stamps: { interviewAt: later } }), { ...replied, interviewAt: later });
+  assert.deepEqual(core.mergeEntryLocal(A, { stamps: { offerAt: later } }), { ...A, offerAt: later, repliedAt: later });
+  assert.deepEqual(core.mergeEntryLocal(A, { stamps: { rejectedAt: later } }), { ...A, rejectedAt: later });
+  assert.deepEqual(core.mergeEntryLocal(replied, { stamps: { repliedAt: null } }), A);
+});
+
+// Review 2026-12-23: an offline stage click replayed all four stamps, null for
+// the ones this tab did not have, and cleared a repliedAt set meanwhile.
+test("offline stage clicks replay only the stamps that were clicked", () => {
+  assert.deepEqual(core.patchFields({ stamps: { rejectedAt: "x" } }), ["stamps.rejectedAt"]);
+  assert.deepEqual(core.patchFields({ status: "viewed", note: "n" }), ["status", "note"]);
+  assert.deepEqual(core.entryToPatch({ ...A, rejectedAt: "x" }, ["stamps.rejectedAt"]), { stamps: { rejectedAt: "x" } });
+  assert.deepEqual(core.entryToPatch(A, ["stamps.rejectedAt", "note"]), { note: "", stamps: { rejectedAt: null } });
 });

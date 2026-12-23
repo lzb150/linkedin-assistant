@@ -68,7 +68,9 @@ packages the LLM failed to judge twice (see [Job discovery](job-discovery.md)).
 It is off by default; an unseen borderline card shows under that tab alone, with
 a dashed `borderline` tag. Mark it **Viewed** and it moves to the Viewed tab,
 tag and all, like any other card. A borderline package is archived 30 days after it was
-written — closed or not (the 14-day rule for closed cards does not apply to it).
+written — closed or not (the 14-day rule for closed cards does not apply to it) —
+unless you applied to it: then it stays like any Applied card, 90 days after its
+last change.
 
 ### Apply button
 
