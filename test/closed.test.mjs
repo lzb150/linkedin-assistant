@@ -160,3 +160,18 @@ test("applied: closed-check never closes an Applied card, and it is archived aft
   assert.deepEqual(planArchive({ packages, stateMap, now }), ["old.md"]);
   assert.deepEqual(planArchive({ packages, stateMap, now, appliedDays: 30 }), ["old.md", "recent.md"]);
 });
+
+// Review 2026-12-23: a Borderline package aged out 30 days after it was
+// generated whatever its status, and the prune then dropped its entry — an
+// application sent from a Borderline card lost its stages mid-conversation.
+test("planArchive: an applied Borderline card follows the applied rule, not the 30-day waiting room", () => {
+  const now = new Date("2026-12-23T12:00:00Z");
+  const ago = (n) => new Date(now.getTime() - n * 86400000).toISOString();
+  const packages = [
+    { file: "talking.md", url: "a", tier: "borderline", generated: ago(40) },
+    { file: "old.md", url: "b", tier: "borderline", generated: ago(120) },
+    { file: "unseen.md", url: "c", tier: "borderline", generated: ago(40) },
+  ];
+  const stateMap = { a: { status: "applied", updatedAt: ago(3) }, b: { status: "applied", updatedAt: ago(91) } };
+  assert.deepEqual(planArchive({ packages, stateMap, now }), ["old.md", "unseen.md"]);
+});

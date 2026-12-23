@@ -17,6 +17,7 @@
 ├── make-skills.mjs    generate skills.json from resume.txt (one-time setup)
 ├── telegram-setup.mjs one-time setup of the optional Telegram alerts → telegram.json
 ├── closed-check.mjs   mark DOU/Djinni/LinkedIn vacancies the board reports inactive as Closed (launchd job, every 3 hours by day)
+├── backfill-threads.mjs one-off: Djinni thread ids for applications sent before the funnel (read-only on the board)
 ├── backup.mjs         nightly .tgz of packages, drafts, state and config into iCloud Drive (launchd job)
 ├── open-dashboard.sh  Dock-click helper: regenerate → open browser
 ├── lib/               logic (scoring, dedup, templates, DOU/Djinni/Himalayas/Telegram/LinkedIn sources)
@@ -39,11 +40,11 @@
 |-----------------------|-----------------------------------------------------------|
 | `login.mjs`           | One-time manual login (LinkedIn default, `node login.mjs djinni`); persists session. |
 | `check.mjs`           | Read unread → score → draft. Never sends.                 |
-| `djinni-check.mjs`    | Count unread Djinni inbox threads. Count-only, never opens threads. |
+| `djinni-check.mjs`    | Count unread Djinni inbox threads; mark an application whose thread is unread Replied. Never opens threads. |
 | `jobs.mjs`            | Discover vacancies → application packages. Never submits (only the dashboard's Apply button does, on a click). |
 | `dashboard.mjs`       | Build the HTML dashboard (Viewed / Closed, notes, filters); inlines `lib/dashboard.css` and the client script. |
 | `state-server.mjs`    | Local HTTP server at 127.0.0.1:7777; persists job state to `job-state.json`; `POST /apply` sends the application a card's Apply button asks for. |
-| `report.mjs`          | Weekly digest: runs, packages per source, LLM verdicts, source yield. |
+| `report.mjs`          | Weekly digest: runs, packages per source, LLM verdicts, source yield, application funnel. |
 | `status.mjs`          | `npm run status`: launchd agents, last clean finish per job, source counts, state server, queues, packages. Read-only; exit 1 on a ✗. |
 | `closed-check.mjs`    | Probe New/Viewed DOU, Djinni and LinkedIn urls; mark board-inactive vacancies Closed. |
 | `backup.mjs`          | Archive everything git does not hold (packages, drafts, state, config, plists) to iCloud Drive; keep the newest 14. |
@@ -58,6 +59,8 @@
 | `lib/application.mjs` | Builds the application-package markdown.                  |
 | `lib/apply.mjs`       | The Apply button's send: request checks, no double send, profile wait, time bound, `apply-log.jsonl`. |
 | `lib/apply/djinni.mjs` | Djinni's apply form: submits only the known shape, reports everything else. |
+| `lib/funnel.mjs`      | Application funnel: which unread Djinni threads mark a card Replied; the report's funnel lines. |
+| `lib/state-client.mjs` | `job-state.json` for the scheduled scripts: through the state server while it is up, else the file. |
 | `skills.json`         | Your skill profile + thresholds. Edit freely.             |
 | `resume.txt`          | Your full resume as plain text (scoring, LLM, letters).   |
 | `drafts/`             | Output — review and send these manually.                  |

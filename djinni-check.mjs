@@ -14,6 +14,9 @@ import { dirname, join } from "node:path";
 import { updateState } from "./lib/notify-state.mjs";
 import { writeJsonAtomic, readJson } from "./lib/json-file.mjs";
 import { log, notify, ensureJobsApp, stampHeartbeat } from "./lib/notify.mjs";
+import { readStore } from "./lib/job-state.mjs";
+import { createStateClient } from "./lib/state-client.mjs";
+import { repliedEdits } from "./lib/funnel.mjs";
 import { readBumpState, dueForCheck, nextBumpState, bumpProfile, djinniLoggedIn, djinniLoginPage, gotoDjinni, freshThreads } from "./lib/djinni-bump.mjs";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
@@ -26,6 +29,8 @@ const HEARTBEAT_FILE = join(__dir, "last-success.json");
 const SEEN_FILE = join(__dir, "djinni-seen.json");
 // "Bump My Profile" throttle state (see lib/djinni-bump.mjs).
 const BUMP_STATE_FILE = join(__dir, "djinni-bump-state.json");
+// The dashboard's store: applications sent on Djinni carry their thread id here.
+const JOB_STATE_FILE = join(__dir, "job-state.json");
 
 // Djinni's own "unread" inbox bucket. Counting the conversation threads listed
 // here is the most reliable unread signal (verified against the live DOM):
@@ -51,6 +56,7 @@ async function scan(page, signal) {
   if (!scanned) log("⚠️  Empty list without .threads-empty — selector may have drifted; badge left unchanged.");
   else writeBadge();   // before the banner: a click on it reads this state (check.mjs does the same)
   bannerFresh(threads, bucketEmpty);
+  await markReplied(threads);
   await bumpIfDue(page, signal);
 }
 
@@ -123,6 +129,27 @@ function bannerFresh(threads, bucketEmpty) {
     notify("Djinni", message, { link: fresh.length === 1 ? `https://djinni.co/my/inbox/${fresh[0].id}/` : UNREAD_URL });
     log(`notify: banner for ${fresh.length} new thread(s)`);
   }
+}
+
+// The application funnel: an unread thread that belongs to an application sent
+// by the dashboard's Apply button marks that card Replied. Ids only — the
+// thread is not opened, so Djinni's read state is untouched, and nothing is
+// announced (the unread banner above already was). The file is looked at
+// first: with no application waiting on a thread there is nothing to ask the
+// state server. Whatever goes wrong here is logged and left for the next run;
+// it must never cost the unread count, the banner or the bump.
+async function markReplied(threads) {
+  if (!threads.length) return;
+  try {
+    const ids = threads.map((t) => t.id);
+    const now = new Date().toISOString();
+    if (!repliedEdits(readStore(JOB_STATE_FILE), ids, now).length) return;
+    const store = await createStateClient({ statePath: JOB_STATE_FILE, log, exitOnCorrupt: false });
+    const map = await store.read();
+    const edits = repliedEdits(map, ids, now);   // against the fresh copy: a click may have landed
+    await store.save(map, edits);
+    if (edits.length) log(`funnel: replied ×${edits.length}`);
+  } catch (e) { log("funnel: marking replied failed:", e?.message); }
 }
 
 // Profile bump: Djinni allows one per 7 days (button state is the truth). One

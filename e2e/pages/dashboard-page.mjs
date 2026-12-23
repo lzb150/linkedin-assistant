@@ -32,11 +32,16 @@ export class JobCard {
     this.applyResult = root.locator(".apply-result");
     this.openApplyButton = root.getByRole("button", { name: /^Apply on DOU — / });
     this.markAppliedButton = root.getByRole("button", { name: /^Mark applied — / });
+    // What happened after the application: shown on an Applied card only.
+    this.stageButtons = root.getByRole("group", { name: /^Stage — / });
+    this.stageLine = root.locator(".stage-line");
     this.noteToggle = root.getByText(/^Note\b/);
     this.noteBox = root.getByRole("textbox", { name: /^Private note — / });
     this.noteIndicator = root.getByText("has note");
   }
 
+  stageButton(label) { return this.stageButtons.getByRole("button", { name: new RegExp(`^${label} — `) }); }
+  async toggleStage(label) { await this.stageButton(label).click(); }
   async markViewed() { await this.viewedButton.click(); }
   async markNew() { await this.newButton.click(); }
   async openCoverLetter() { await this.coverLetterToggle.click(); }

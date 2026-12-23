@@ -68,6 +68,8 @@ HEADFUL=1 node djinni-check.mjs    # watch it / fix selectors against the live p
 
 Clicking the badge or a Djinni banner opens the unread thread (or the unread bucket) **and clears the Djinni badge on the spot** — the next hourly scan brings it back only if something is still unread. `djinni-check.mjs` is **count-only** for the inbox: it counts the conversation threads in Djinni's unread bucket (`https://djinni.co/my/inbox?bucket=unread`), never opens threads, never drafts, never sends. `Jobs.app` polls both `notify-state.json` (LinkedIn) and `djinni-notify-state.json` (Djinni) every ~3 s and badges their sum.
 
+**Replied on the dashboard:** an application sent by the dashboard's Apply button remembers its Djinni thread. When that thread shows up in the unread bucket, the same run marks the card **Replied** ([application funnel](dashboard.md#application-funnel)). It compares ids only — the thread is still never opened — and adds no notification of its own; a failure there never affects the unread count.
+
 **Auto-bump:** the same run also keeps your profile fresh — Djinni lets you "Bump My Profile" (raise it in recruiter search results) periodically (every 7 days, as observed; the button itself says when). Once a day (hourly around the expected end of the cooldown) the script checks the button on `djinni.co/my/profile/` and clicks it whenever it is enabled — the button's own state is the source of truth, so any bump frequency Djinni allows is picked up automatically. Confirms the modal and fires a "Profile bumped" banner. Throttle state lives in `djinni-bump-state.json` (gitignored); a bump failure never affects the unread scan.
 
 Run it hourly via launchd:
