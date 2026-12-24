@@ -88,6 +88,7 @@ the CV Djinni already has selected, submits it, and tells the card what happened
 | Sent? Check the site | the form was submitted but no confirmation was seen | unchanged |
 | Employer questions — apply on the site | the form asks questions the letter does not answer | unchanged |
 | Vacancy is closed | Djinni no longer takes applications | **Closed** |
+| Page not found — nothing sent; the closed check will decide | Djinni answered 404 or 410. One such answer can be wrong, so the card is left alone; the closed-vacancy check closes it and looks again a day later | unchanged |
 | No apply form found — nothing sent | the page is not the form this tool knows | unchanged |
 | Session expired — run `node login.mjs djinni` | logged out of Djinni | unchanged |
 | Browser busy — try again in a minute | another run held the Djinni profile for over a minute | unchanged |

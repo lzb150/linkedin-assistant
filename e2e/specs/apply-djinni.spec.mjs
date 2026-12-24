@@ -83,7 +83,7 @@ test("a dry run fills the form and stops before the submit", async ({ page }) =>
 for (const [name, outcome] of Object.entries({
   "questions.html": "questions",
   "closed.html": "closed",
-  "gone.html": "closed",
+  "gone.html": "gone",
   "login.html": "logged-out",
   "anonymous.html": "logged-out",
   "no-cv.html": "unrecognized",
@@ -159,4 +159,11 @@ test("no conversation id without a confirmed application", async ({ page }) => {
   expect((await run(page, "questions.html", { onThread: (id) => threads.push(id) })).outcome).toBe("questions");
   expect(threads).toEqual([]);
   expect(await djinniThread(page)).toBe(null);
+});
+
+// A click after a send nobody confirmed only checks. A 404 there settles
+// nothing: the letter may have gone out, so the card must not say "nothing sent".
+test("a 404 while checking an unconfirmed send stays unverified", async ({ page }) => {
+  expect(await run(page, "gone.html", { checkOnly: true })).toEqual({ outcome: "unverified", submitted: 0 });
+  expect(posts).toHaveLength(0);
 });
