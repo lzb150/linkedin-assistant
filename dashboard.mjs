@@ -8,6 +8,7 @@ import { readPackages } from "./lib/packages.mjs";
 import { packageItem, collapseItems, renderCard, sourceChips } from "./lib/dashboard-render.mjs";
 import { readJobsConfig } from "./lib/jobs-config.mjs";
 import { candidateCountryList } from "./lib/filters.mjs";
+import { readMarket } from "./lib/market.mjs";
 import { execFile } from "node:child_process";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
@@ -37,14 +38,19 @@ if (/<\/style/i.test(css)) throw new Error("dashboard CSS must not contain </sty
 // no longer disappear underneath us.
 const warn = (f, e) => console.warn(`unreadable package skipped: ${f} (${e.message})`);
 const items = collapseItems(readPackages(APPS, { warn, raw: true }).map(packageItem));
-// Only candidateCountry is read, for the "<country> listed" mark on remote-board
-// cards. A missing or broken config is jobs.mjs's to report; here it just means
-// the default country.
-let candidateCountry;
-try { candidateCountry = readJobsConfig(join(__dir, "jobs.config.json")).candidateCountry; } catch {}
+// Two things are read: candidateCountry, for the "<country> listed" mark on
+// remote-board cards, and the optional market range a stated salary is compared
+// with. A missing or broken config is jobs.mjs's to report; here it just means
+// the default country and no market label.
+let candidateCountry, market = null;
+try {
+  const config = readJobsConfig(join(__dir, "jobs.config.json"));
+  candidateCountry = config.candidateCountry;
+  market = readMarket(config, __dir);
+} catch {}
 const countries = candidateCountryList(candidateCountry);
 const llmInUse = items.some((it) => it.llm != null);
-const cards = items.map((it, i) => renderCard(it, i, { countries, llmInUse })).join("\n");
+const cards = items.map((it, i) => renderCard(it, i, { countries, llmInUse, market })).join("\n");
 
 // no-referrer: "Open job ↗" and the alt links would tell every board the
 // visit came from 127.0.0.1:7777 (http → https is not a downgrade).
