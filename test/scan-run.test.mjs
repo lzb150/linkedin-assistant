@@ -75,7 +75,10 @@ test("killProfileBrowser: only this process's own browser on exactly that profil
   const killed = [];
   assert.equal(killProfileBrowser(dir, { ps, kill: (pid) => killed.push(pid), ownPid: 1 }), 2);
   assert.deepEqual(killed, [11, 12]);
-  assert.equal(killProfileBrowser(dir, { ps, kill: () => { throw new Error("ESRCH"); }, ownPid: 1 }), 0, "a browser that is already gone is not a failure");
+  const errno = (code) => Object.assign(new Error(code), { code });
+  assert.equal(killProfileBrowser(dir, { ps, kill: () => { throw errno("ESRCH"); }, ownPid: 1 }), 0, "a browser that is already gone is not a failure");
+  // Any other failure means the browser may still be alive: the caller must know, and keep the lock.
+  assert.throws(() => killProfileBrowser(dir, { ps, kill: () => { throw errno("EPERM"); }, ownPid: 1 }), /EPERM/);
 });
 
 test("closeBounded: a close that never settles gives up at the budget; a rejected one is logged", async () => {

@@ -160,3 +160,10 @@ test("no conversation id without a confirmed application", async ({ page }) => {
   expect(threads).toEqual([]);
   expect(await djinniThread(page)).toBe(null);
 });
+
+// A click after a send nobody confirmed only checks. A 404 there settles
+// nothing: the letter may have gone out, so the card must not say "nothing sent".
+test("a 404 while checking an unconfirmed send stays unverified", async ({ page }) => {
+  expect(await run(page, "gone.html", { checkOnly: true })).toEqual({ outcome: "unverified", submitted: 0 });
+  expect(posts).toHaveLength(0);
+});
