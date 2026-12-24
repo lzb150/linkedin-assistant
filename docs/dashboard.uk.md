@@ -82,6 +82,7 @@ New / Viewed з живими лічильниками, типово обрані
 | Sent? Check the site | форму надіслано, але підтвердження не побачено | без змін |
 | Employer questions — apply on the site | форма містить питання, на які лист не відповідає | без змін |
 | Vacancy is closed | Djinni більше не приймає відгуки | **Closed** |
+| Page not found — nothing sent; the closed check will decide | Djinni відповів 404 або 410. Одна така відповідь може бути помилковою, тож картка лишається як є; перевірка закритих вакансій закриє її й подивиться ще раз через день | без змін |
 | No apply form found — nothing sent | сторінка не є формою, яку знає інструмент | без змін |
 | Session expired — run `node login.mjs djinni` | сесія Djinni завершилась | без змін |
 | Browser busy — try again in a minute | інший запуск тримав профіль Djinni понад хвилину | без змін |

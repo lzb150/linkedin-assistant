@@ -8,6 +8,7 @@ import { JOBS, DEFAULT_STATE } from "../support/jobs.mjs";
 const TEXT = {
   questions: "Employer questions — apply on the site",
   closed: "Vacancy is closed",
+  gone: "Page not found — nothing sent; the closed check will decide",
   "logged-out": "Session expired — run `node login.mjs djinni`",
   busy: "Browser busy — try again in a minute",
   unrecognized: "No apply form found — nothing sent",

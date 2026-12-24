@@ -83,7 +83,7 @@ test("a dry run fills the form and stops before the submit", async ({ page }) =>
 for (const [name, outcome] of Object.entries({
   "questions.html": "questions",
   "closed.html": "closed",
-  "gone.html": "closed",
+  "gone.html": "gone",
   "login.html": "logged-out",
   "anonymous.html": "logged-out",
   "no-cv.html": "unrecognized",
