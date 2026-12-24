@@ -154,7 +154,12 @@ curl -s -X POST http://127.0.0.1:7777/state -H 'Content-Type: application/json' 
   -d '{"url":"<the vacancy url>","patch":{"trial":true}}'
 ```
 
-Moving the card out of Applied drops the mark with the stages.
+The server answers 200 whether or not anything was marked, so read the reply:
+the card's entry must show `"trial": true`. Nothing is marked when the url is
+not the card's exact url (a missing trailing slash is enough), when the card is
+not Applied, or when the state server was started before this feature and has
+not been restarted. Moving the card out of Applied drops the mark with the
+stages.
 
 The tool tells that *something* arrived in a Djinni thread, not what: it never
 opens the thread (that would mark it read on Djinni), so an invitation and a
@@ -218,7 +223,7 @@ launchd job (`com.eugene.jobs-report.plist`, ships as `.example`, Monday
 `run-stats.jsonl`; for runs older than that file they fall back to the run logs in
 `logs/`, which cover only what the log rotation still holds. While anything is
 Applied, the digest ends with the [funnel](#application-funnel) — over every
-application in the store, not the week, because a week's worth is too few to
+application in the store except the trials, not the week, because a week's worth is too few to
 read:
 
 ```
