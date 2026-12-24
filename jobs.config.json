@@ -30,6 +30,12 @@
     "borderlineMin": 50
   },
 
+  "_marketComment": "Optional. A CSV with a header row holding date, median_low, median_high; its last row is the market range a stated monthly USD salary is compared with (below / within / above market on the card and in the Telegram message). No file — no label. `label` names the source in the label's hover text.",
+  "market": {
+    "csv": "salary-watch/djinni-qa-automation-ukr-5y.csv",
+    "label": "Djinni, QA Automation, Ukraine, 5+ years, median vacancy range"
+  },
+
   "dou": {
     "enabled": true,
     "feeds": [

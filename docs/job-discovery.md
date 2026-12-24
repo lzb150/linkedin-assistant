@@ -77,6 +77,19 @@ back with a visible browser.
   name: a re-listing older than every posting date proves the vacancy older than
   them. LinkedIn's "Reposted" is read in its English UI only; a run whose detail
   panels show no English age logs `LinkedIn: no top card in English`.
+- **Salary against the market** (optional). `market.csv` in `jobs.config.json` is a
+  path, relative to the project folder, to a CSV whose header row has `date`,
+  `median_low` and `median_high`; its last row is the market range. A posting
+  that states a monthly salary in US dollars is then marked **below market**
+  (its top is under the range), **above market** (its bottom is over it) or
+  **within market** on the dashboard card and on the salary line of the Telegram
+  alert ("💰 $1800–2200 — below market ($3000–5000)"). `market.label` names the source of the
+  range in the label's hover text. A salary per hour, day, week or year, in
+  another currency, with a number outside 300–20000, or a lone "up to" figure
+  under 1000 (usually a perk) gets no label; "from $2,500" has no top, so it is
+  never below market; so does every
+  posting when the key or the file is missing or the last row cannot be read.
+  Nothing is stored in the package: the label follows the file's latest row.
 - `jobs-seen.json` prevents re-preparing the same vacancy. It is keyed by
   **identity** (`normalize(company) + normalize(title)`), so a job is remembered
   regardless of which source it came from. Entries carry a last-seen date and

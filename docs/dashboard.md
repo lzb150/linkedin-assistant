@@ -162,7 +162,7 @@ Viewed tabs; a selected chip always stays) narrow the list to a single board. Ca
 **NEW** ribbon. A card's subtitle says when the board posted it ("posted 3 d
 ago", from the package's `posted`) and, in the hazard colour, **reposted ×N**
 when the board closed an earlier listing of the same vacancy and listed it
-again (see [Job discovery](job-discovery.md)). Viewed cards you have not touched for 30 days are archived by the
+again (see [Job discovery](job-discovery.md)). When the posting states a monthly salary in US dollars and `jobs.config.json` names a market file (`market.csv`), the salary is followed by **below market**, **within market** or **above market** and the market range, e.g. "$1800–2200 · below market ($3000–5000)"; hovering shows where the range comes from. Hourly, daily, weekly, yearly and non-USD salaries get no such label. Viewed cards you have not touched for 30 days are archived by the
 closed-check run (see "Closed-vacancy check (`closed-check.mjs`)" below).
 
 ![The Djinni chip and a search query narrowing the list](filters.png)

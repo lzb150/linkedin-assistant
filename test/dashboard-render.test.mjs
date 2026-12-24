@@ -148,6 +148,11 @@ test("ageLabel and the card's posted / reposted cues", () => {
   assert.match(html, /<span class="repost"[^>]*>reposted ×2<span class="sr-only"> \([^<]+\)<\/span><\/span>/);
   const bare = renderCard(toItem({ fm: { title: "QA", url: "https://x.test/1", score: "30", posted: "soon", reposts: "x" }, cover: "" }), 0, { now });
   assert.doesNotMatch(bare, /class="posted"|class="repost"/, "garbage frontmatter renders nothing");
+  // A stated salary against the market range (lib/market.mjs); the source label is config text, so it is escaped.
+  const paid = toItem({ fm: { title: "QA", url: "https://x.test/1", score: "30", salary: "$1800–2200" }, cover: "" });
+  const market = { lo: 3000, hi: 5000, date: "2026-12-21", label: 'A "quoted" <label>' };
+  assert.ok(renderCard(paid, 0, { now, market }).includes('<span class="salary">$1800–2200</span> · <span class="market market-below" title="A &quot;quoted&quot; &lt;label&gt;, 2026-12-21">below market ($3000–5000)</span>'));
+  assert.doesNotMatch(renderCard(paid, 0, { now }), /class="market/, "no market range, no label");
   // `new Date(2026, 1, 30)` rolls over to 2 March, and Date.parse reads "5" as 2001.
   for (const posted of ["2026-02-30", "2026-13-45", "5"]) assert.equal(toItem({ fm: { posted }, cover: "" }).posted, "", posted);
 });
