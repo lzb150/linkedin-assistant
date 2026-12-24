@@ -1,6 +1,6 @@
 # Salary against the market on a card — design
 
-Status: draft, waiting for the owner's approval (2026-12-24).
+Status: approved by the owner 2026-12-24.
 
 ## Why
 
@@ -43,7 +43,8 @@ New function in `lib/salary.mjs`, working on the stored `salary:` string (what `
 `monthlyUsd(salary)` → `{ lo, hi }` or `null`.
 
 - USD only: a `$` or `USD` in the string; `€`, `£`, `₴`, `грн`, `EUR` → `null`.
-- `null` when the string names an hour or a year (`/hour`, `/hr`, `per year`, `annual`, `/yr`) or uses `K` (`€85K`).
+- `null` when the string names an hour or a year (`hour`, `hr`, `year`, `yr`, `annual`, `annum`). A `k` is expanded to
+  thousands (`$3k–5k` is 3000–5000); the bound below then drops yearly figures (`$85k`).
 - Thousands separators are dropped (`$3,800` → 3800). Each number must be from 300 to 20000; anything else → `null`
   (`$30 – $80` is hourly, `$20,000 – $30,000` is yearly).
 - A range → `{ lo, hi }`. A ceiling (`up to $2000`, `до $2000`) → `{ lo: null, hi }`. A single figure → `lo = hi`.
