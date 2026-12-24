@@ -23,6 +23,7 @@ import { readPackages } from "./lib/packages.mjs";
 import { parseAltLinks } from "./lib/frontmatter.mjs";
 import { makeLocationFilter, excludeList } from "./lib/filters.mjs";
 import { readJobsConfig, normalizeJobsConfig } from "./lib/jobs-config.mjs";
+import { readMarket } from "./lib/market.mjs";
 import { SOURCE_REGISTRY } from "./lib/sources/registry.mjs";
 import { newSummary, recordFound, recordOutcome, recordMerged, formatTable, formatRunBanner } from "./lib/run-summary.mjs";
 import { fetchDou } from "./lib/sources/dou.mjs";
@@ -472,6 +473,8 @@ for (const job of jobs) {
 const { written, borderline, writtenList, llmFailed, llmDropped, llmDeferred, llmFallback, llmCalls, llmMs } = await judgeMatches(matches, {
   llm: { on: llmOn, minScore: LLM_MIN_SCORE, borderlineMin: LLM_BORDERLINE_MIN, maxPerRun: LLM_MAX_PER_RUN, concurrency: LLM_CONCURRENCY, model: LLM_MODEL, resume: RESUME_TXT, country: CANDIDATE_COUNTRY[0], timeoutMs: LLM_TIMEOUT_MS },
   seen, stamp, titleOnlyNo, summary, appsDir: APPS, log,
+  // The optional market range a stated salary is compared with in the Telegram message.
+  market: readMarket(rawConfig, __dir),
 });
 
 // The weekly digest used to reconstruct these four numbers by regex-matching the

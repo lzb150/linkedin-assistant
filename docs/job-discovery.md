@@ -82,7 +82,8 @@ back with a visible browser.
   `median_low` and `median_high`; its last row is the market range. A posting
   that states a monthly salary in US dollars is then marked **below market**
   (its top is under the range), **above market** (its bottom is over it) or
-  **within market** on the dashboard card. `market.label` names the source of the
+  **within market** on the dashboard card and on the salary line of the Telegram
+  alert ("💰 $1800–2200 — below market ($3000–5000)"). `market.label` names the source of the
   range in the label's hover text. A salary per hour or per year, in another
   currency, or with a number outside 300–20000 gets no label; so does every
   posting when the key or the file is missing or the last row cannot be read.

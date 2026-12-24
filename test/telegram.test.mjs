@@ -202,6 +202,12 @@ test("jobMessage: the posting's age joins the company line and a repost gets its
   assert.equal(html.split("\n")[1], "Acme · Djinni · posted 3 d ago");
   assert.equal(html.split("\n")[2], "🔁 reposted ×2 — the board closed the earlier listing");
   assert.doesNotMatch(jobMessage({ title: "SDET", company: "Acme", source: "djinni", url: "https://djinni.co/jobs/1-x/", score: 40, llmScore: null, posted: "garbage", reposts: 0 }), /posted|reposted/);
+  // A stated salary against the market range (lib/market.mjs), on the salary line.
+  const paid = { title: "SDET", company: "Acme", source: "djinni", url: "https://djinni.co/jobs/1-x/", score: 40, llmScore: 80, salary: "$1800–2200" };
+  assert.ok(jobMessage({ ...paid, market: { lo: 3000, hi: 5000, date: "2026-12-21", label: "" } }).split("\n").includes("💰 $1800–2200 — below market ($3000–5000)"));
+  const plain = jobMessage(paid);
+  assert.ok(plain.split("\n").includes("💰 $1800–2200"));
+  assert.doesNotMatch(plain, /market/);
 });
 
 // The sender is a detached `node lib/telegram-send.mjs` writing into the day's
