@@ -84,8 +84,10 @@ back with a visible browser.
   (its top is under the range), **above market** (its bottom is over it) or
   **within market** on the dashboard card and on the salary line of the Telegram
   alert ("💰 $1800–2200 — below market ($3000–5000)"). `market.label` names the source of the
-  range in the label's hover text. A salary per hour or per year, in another
-  currency, or with a number outside 300–20000 gets no label; so does every
+  range in the label's hover text. A salary per hour, day, week or year, in
+  another currency, with a number outside 300–20000, or a lone "up to" figure
+  under 1000 (usually a perk) gets no label; "from $2,500" has no top, so it is
+  never below market; so does every
   posting when the key or the file is missing or the last row cannot be read.
   Nothing is stored in the package: the label follows the file's latest row.
 - `jobs-seen.json` prevents re-preparing the same vacancy. It is keyed by

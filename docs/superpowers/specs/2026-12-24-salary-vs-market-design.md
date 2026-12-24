@@ -83,6 +83,18 @@ Telegram message for a new vacancy:
 
 `docs/dashboard.md` + `docs/dashboard.uk.md`: one paragraph. `docs/job-discovery.md` + `.uk.md`: the two config keys.
 
+## Changed after the branch review (2026-12-24)
+
+The review showed that `extractSalary()` dropped context the verdict needs, so a label could state something false:
+
+- A period per year, week or day was cut off ("$12,000 – $18,000 per year" read as monthly). `extractSalary()` now keeps
+  it, and `monthlyUsd` gives no label for it.
+- A lone ceiling under 1000 gets no label: "up to $300/year for English classes" (a real archived package) and
+  "up to $500 for training" are perks.
+- A decimal figure ("4.6k USD", "3.500 USD") was read from its tail; it now yields no salary.
+- "from 2500 USD" was read as exactly 2500; `extractSalary()` keeps the "from", and a floor is never "below market".
+- Not done: other dollars (`C$`, `A$`, `CAD`) still pass as USD; no stored package shows one.
+
 ## Constraints
 
 - PR only; the owner merges. The live checkout stays on `main`; work happens in
