@@ -42,6 +42,20 @@ test("mergeEntry keeps the entry when a note remains after clearing status", () 
   assert.equal(after[U].note, "x");
 });
 
+test("trial: a boolean on an applied entry, set and cleared by a patch, gone when the card leaves Applied", () => {
+  assert.equal(validatePatch({ trial: true }), true);
+  assert.equal(validatePatch({ trial: false }), true);
+  assert.equal(validatePatch({ trial: "yes" }), false);
+  const url = "https://djinni.co/jobs/1-x/";
+  let map = mergeEntry({}, url, { status: "applied" });
+  map = mergeEntry(map, url, { trial: true });
+  assert.equal(map[url].trial, true);
+  assert.equal(mergeEntry(map, url, { note: "n" })[url].trial, true, "another edit keeps it");
+  assert.equal("trial" in mergeEntry(map, url, { trial: false })[url], false);
+  assert.equal("trial" in mergeEntry(map, url, { status: "viewed" })[url], false);
+  assert.equal("trial" in mergeEntry({}, url, { status: "viewed", trial: true })[url], false, "only an application can be a trial");
+});
+
 test("validatePatch rejects an unknown status and accepts a valid one", () => {
   assert.equal(validatePatch({ status: "offer" }), false);
   assert.equal(validatePatch({ status: "applied" }), true);

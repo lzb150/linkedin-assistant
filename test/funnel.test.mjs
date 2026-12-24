@@ -57,6 +57,22 @@ test("funnelLines: totals, by source, by score band, median days to reply", () =
   ]);
 });
 
+// A trial application (sent to try the Apply button, not a real choice) is real on
+// the board but says nothing about which vacancies get answers.
+test("funnelLines: trial applications are left out of every count and named once", () => {
+  const withTrials = { ...funnelState, t1: applied("18", { trial: true, repliedAt: d("19") }), t2: applied("18", { trial: true }) };
+  const packages = [...funnelPackages, { url: "t1", source: "djinni", llm_score: "55" }, { url: "t2", source: "djinni", llm_score: "55" }];
+  assert.deepEqual(funnelLines({ stateMap: withTrials, packages, now: reportNow }), [
+    "Funnel: 6 applied → 3 replied (50%) → 2 interview → 1 offer · 1 rejected · 1 no answer · 2 waiting · 2 trial not counted",
+    "  by source: djinni 4→3 · dou 1→0 · ? 1→0",
+    "  by LLM score: 85+ 2→2 · 70–84 3→1",
+    "  median days to reply: 2",
+  ]);
+  assert.deepEqual(funnelLines({ stateMap: { t1: applied("18", { trial: true }) }, packages: [], now: reportNow }), [
+    "Funnel: no applications yet · 1 trial not counted",
+  ]);
+});
+
 test("funnelLines: nothing applied prints nothing; nobody replied leaves the median out; an unscored application is in no band", () => {
   assert.deepEqual(funnelLines({ stateMap: { _meta: {}, x: { status: "viewed" } }, packages: [], now: reportNow }), []);
   assert.deepEqual(funnelLines({ stateMap: {}, packages: [], now: reportNow }), []);

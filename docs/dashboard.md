@@ -144,6 +144,18 @@ Applied tab the cards waiting for your move come first (Replied, Interview,
 Offer), then the ones still waiting for an answer, oldest first, then No answer
 and Rejected. Moving a card out of Applied (New or Viewed) drops its stages.
 
+An application sent only to try the Apply button can be marked a **trial**: it
+stays Applied on its card, but the report's funnel leaves it out of every count
+and says how many it left out ("· 2 trial not counted"). There is no button for
+it; set or clear it through the state server:
+
+```bash
+curl -s -X POST http://127.0.0.1:7777/state -H 'Content-Type: application/json' \
+  -d '{"url":"<the vacancy url>","patch":{"trial":true}}'
+```
+
+Moving the card out of Applied drops the mark with the stages.
+
 The tool tells that *something* arrived in a Djinni thread, not what: it never
 opens the thread (that would mark it read on Djinni), so an invitation and a
 refusal both read Replied until you say which. It also sees only what is
