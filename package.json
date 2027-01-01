@@ -18,10 +18,10 @@
     "node": ">=20"
   },
   "dependencies": {
-    "playwright": "1.65.1"
+    "playwright": "1.66.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "oxlint": "1.95.0"
+    "@playwright/test": "1.66.1",
+    "oxlint": "1.100.0"
   }
 }
